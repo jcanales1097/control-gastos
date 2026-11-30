@@ -1613,6 +1613,7 @@ function decisionDe(id) {
 }
 // derive: Recalcula D: arma la lista de registros de la app (txs) a partir de los meses sincronizados y cuánto de cada uno ya está asignado.
 function derive() {
+  S._ver = (S._ver || 0) + 1;   // versión de los datos: las páginas abiertas se repintan si quedaron con una anterior
   const txs = []; const corte = corteApp(); const post = []; const elim = [];
   for (const [, doc] of S.tx) for (const r of (doc.rows || [])) {
     const t = reclasificar(rowToTx(appAplicarEd(r))); const dc = decisionDe(t.id); if (appEds()[t.id]) t.edWeb = appEds()[t.id];
@@ -2109,6 +2110,7 @@ function render() {
   window.scrollTo(0, keep);
   // Créditos: si el detalle de un crédito está abierto (o se acaba de cerrar un formulario suyo), se vuelve a pintar con los datos nuevos.
   if (enCred() && S.credFicha && (!$('#modalRoot').innerHTML || document.querySelector('.cr-fmodal'))) pintarCredFicha(); else if (!enCred()) S.credFicha = null;
+  if (!$('#modalRoot').innerHTML) { if (ctaAbierta() && S.ctaFicha && S._verCta !== S._ver) pintarCtaFicha(); if (tjAbierta() && S.tjFicha && S._verTj !== S._ver) pintarTjFicha(true); }
   dibujarGraficos(); dibujarVeh(); ctaMasonry();
   if (S._focusF) { const el = document.querySelector(`[data-ftab=q][data-k="${S._focusF}"]`); if (el) { el.focus({preventScroll: true}); el.setSelectionRange(el.value.length, el.value.length); } S._focusF = null; }
   const qi = $('#fq'); if (qi && S._focusQ) { qi.focus({preventScroll: true}); qi.setSelectionRange(qi.value.length, qi.value.length); S._focusQ = false; }
@@ -5578,7 +5580,7 @@ function tjRootEl() { let r = document.getElementById('tjRoot'); if (!r) { r = d
 const tjAbierta = () => !!document.querySelector('#tjRoot .tj-page');
 function tjCerrarPag() { const r = document.getElementById('tjRoot'); if (r) r.innerHTML = ''; if (!ctaAbierta()) document.body.classList.remove('cta-abierta'); S.tjFicha = null; if (S.selCtx === 'tj') { ctaSel().clear(); S.ctaSelMenu = null; S.selCtx = 'cta'; } }
 function pintarTjFicha(fondo) {
-  const t = tjById(S.tjFicha); if (!t) { tjCerrarPag(); return; }
+  const t = tjById(S.tjFicha); if (!t) { tjCerrarPag(); return; } S._verTj = S._ver;
   if (!fondo && document.querySelector('#modalRoot .modal')) $('#modalRoot').innerHTML = '';   // como antes: abrir o volver a la ficha cierra la ventana de arriba
   if (S.selCtx === 'tj' && S.ctaSelCta !== 'tj:' + t.id) { ctaSel().clear(); S.ctaSelMenu = null; S.selCtx = 'cta'; }
   const root = tjRootEl(); const p0 = root.querySelector('.tj-fmodal'); const mismo = p0 && p0.dataset.t === t.id; const pn0 = p0 && p0.querySelector(':scope>.panel');
@@ -5907,7 +5909,7 @@ function abrirRegForm(id) {
   const prev = S.regUlt || {};
   S.regF = r ? {id: r.id, tipo: r.tipo, fecha: r.fecha, hora: r.hora || '', cuenta: r.cuenta || '', destino: r.cuenta_destino || '', monto: r.monto, montoD: r.monto_destino, tasa: r.tasa ? String(+r.tasa) : '', comision: r.comision, signo: r.signo || 1, modoAj: 'monto',
       grupal: r.grupal || '', subgrupal: r.subgrupal || '', detalle: r.detalle || '', desc: r.descripcion || '', etq: (r.etiquetas || []).join(', ')}
-    : {tipo: prev.tipo || 'gasto', fecha: hoy(), hora: ahoraHora(), cuenta: prev.cuenta || '', destino: prev.destino || '', monto: '', montoD: '', comision: '', signo: 1, modoAj: 'saldo', grupal: '', subgrupal: '', detalle: '', desc: '', etq: '', rep: null};
+    : {tipo: prev.tipo || 'gasto', fecha: hoy(), hora: ahoraHora(), cuenta: '', destino: '', monto: '', montoD: '', comision: '', signo: 1, modoAj: 'saldo', grupal: '', subgrupal: '', detalle: '', desc: '', etq: '', rep: null};
   if (!a && !['gasto', 'ingreso'].includes(S.regF.tipo)) S.regF.tipo = 'gasto';
   { const F = S.regF; const pc = F.cuenta && tjDeCuenta(F.cuenta); if (pc) { F.tj = pc.id; F.tjMon = tjMonDe(F.cuenta); } const pd = F.destino && tjDeCuenta(F.destino); if (pd) { F.tjD = pd.id; F.tjMonD = tjMonDe(F.destino); }
     if (r && r.plastico && F.tj && tjById(r.plastico)) F.tj = r.plastico; }
@@ -5931,6 +5933,11 @@ const numDe = x => { const n = parseFloat(String(x == null ? '' : x).replace(/[^
    Detalle: se escribe y debajo aparece la lista de los detalles ya usados en ese Grupal / Subgrupal, filtrada mientras se escribe. */
 const sinAc = x => String(x || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 function regDetalles(F) {
+  if (F.tipo === 'traslado') {   // transferencias: los detalles ya usados (de la app y de la web), los más usados primero
+    const n = new Map(); const sumar = d => { d = String(d || '').trim(); if (d) n.set(d, (n.get(d) || 0) + 1); };
+    (S.reg || []).forEach(r => { if (r.tipo === 'traslado' && r.estado !== 'eliminado') sumar(r.detalle); });
+    ((D && D.txs) || []).forEach(t => { if (t.code === 3 && !t.web) sumar(t.det); });
+    return [...n].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'es', {numeric: true})).map(([nom]) => ({nom, ver: nom})); }
   const cat = regCatalogo(F.tipo); const g = cat.find(x => x.nom === F.grupal); if (!g) return [];
   const subs = F.subgrupal ? g.hijos.filter(x => x.nom === F.subgrupal) : g.hijos; const set = new Map();
   subs.forEach(s2 => s2.hijos.forEach(d => set.set(d.nom, d.ver)));
@@ -6005,8 +6012,8 @@ function pintarRegForm() {
     if (pl) return `<button type="button" class="rg-sel" data-act="regPick" data-v="${k}"><span class="rg-cg">${pl.titular ? esc(tjNomC(tjTit(pl))) : 'Tarjeta de crédito'}</span>${esc(pl.titular ? tjNomPl(pl) : tjNomC(pl))} <span class="rg-chev">${tjMonDe(k === 'dest' ? F.destino : F.cuenta) === 'USD' ? 'US$' : 'L'}</span></button>`;
     return `<button type="button" class="rg-sel ${n ? '' : 'vacio'}" data-act="regPick" data-v="${k}">${n ? esc(ctaInfo(n).nom) + (ctaInfo(n).mon === 'USD' ? ' <span class="rg-chev">US$</span>' : '') : ph}</button>`; };
   const monTj = F.tj && tjById(F.tj) ? `<span class="rg-tjm">${['L', 'USD'].map(m0 => `<button type="button" class="${tjMonDe(F.cuenta) === m0 ? 'on' : ''}" data-act="regTjMon" data-v="${m0}">${m0 === 'USD' ? '$' : 'L'}</button>`).join('')}</span>` : '';
-  const hayDet = F.tipo !== 'traslado' && regDetalles(F).length;
-  const det = `<div class="rg-detw"><div class="rg-detr"><input class="rg-in" id="rgDet" value="${esc(F.detalle)}" placeholder="${F.tipo === 'traslado' ? 'ej. Traslado de fondos' : hayDet ? 'Escribe o elige' : 'Escribe el detalle'}" autocomplete="off" autocapitalize="sentences">${hayDet ? `<button type="button" class="rg-lbtn" data-act="regPick" data-v="det" aria-label="Elegir de la lista">☰ Lista</button>` : ''}</div><div class="rg-dl" id="rgDetL" hidden></div></div>`;
+  const hayDet = regDetalles(F).length;
+  const det = `<div class="rg-detw"><div class="rg-detr"><input class="rg-in" id="rgDet" value="${esc(F.detalle)}" placeholder="${hayDet ? 'Escribe o elige' : F.tipo === 'traslado' ? 'ej. Traslado de fondos' : 'Escribe el detalle'}" autocomplete="off" autocapitalize="sentences">${hayDet ? `<button type="button" class="rg-lbtn" data-act="regPick" data-v="det" aria-label="Elegir de la lista">☰ Lista</button>` : ''}</div><div class="rg-dl" id="rgDetL" hidden></div></div>`;
   let filas = '';
   // En lempiras (cuentas en dólares): la tasa que aplicó o el monto en lempiras que realmente se cobró; uno calcula el otro.
   const fxFila = () => { if (monO !== 'USD') return ''; const ts = numDe(F.tasa) > 0 ? numDe(F.tasa) : tasa; const m = numDe(F.monto); const lps = m > 0 && ts ? crR2(m * ts) : '';
@@ -6022,7 +6029,7 @@ function pintarRegForm() {
       + fila('A', ctaBtn('dest', F.destino, 'Elige la cuenta'), pk === 'dest' ? 'activo' : '') + regTjBox(F)
       + (cruce ? fila('Llega', monto('rgMontoD', F.montoD, monD), 'rg-imp') + `<div class="note rg-nota">Monedas distintas.${tasa ? ' Si lo dejas vacío se calcula con L ' + tasa.toFixed(4) + ' por dólar.' : ''}</div>` : '')
       + (F.conComision || +F.comision ? fila('Comisión', monto('rgComision', F.comision, monO) + '<button type="button" class="btn sm ghost ico" data-act="regSinCom" aria-label="Quitar comisión">✕</button>') : `<div class="rg-swapw" style="justify-content:flex-start"><button type="button" class="btn sm ghost" data-act="regConCom">+ Comisión</button></div>`)
-      + fila('Detalle', det);
+      + fila('Detalle', det, pk === 'det' ? 'activo' : '');
   } else if (F.tipo === 'ajuste') {
     const d = F.cuenta ? ctaDatos(F.cuenta) : null;
     filas = fila('Cuenta', ctaBtn('cta', F.cuenta, 'Elige la cuenta'), pk === 'cta' ? 'activo' : '')
@@ -6184,7 +6191,9 @@ async function regGuardar(seguir) {
     if (a) derive();
     if (a && vinc && S._regCreados) { const ids = S._regCreados; S._regCreados = null; await regAsignarCtrl(ids, F.tipo, vinc); }
     if (seguir) { const res = regResumen(row);
-      Object.assign(F, {monto: '', montoD: '', comision: '', conComision: false, grupal: '', subgrupal: '', detalle: '', desc: '', etq: '', rep: null, id: undefined}); F.hora = ahoraHora(); S.regPick = null; S.regPickG = null;
+      Object.assign(F, {monto: '', montoD: '', comision: '', conComision: false, grupal: '', subgrupal: '', detalle: '', desc: '', etq: '', rep: null, id: undefined, tasa: ''}); F.hora = ahoraHora();
+      if (!S.regVolverCta && !S.regVolverTj) { F.cuenta = ''; F.destino = ''; regTjCampos(F); }   // la cuenta solo se conserva si se abrió desde esa cuenta o tarjeta
+      S.regPick = null; S.regPickG = null;
       pintarRegForm(); $('#rgMsg').innerHTML = `<div class="rg-ok"><div>✓ Guardado: ${res}</div><span>${S._regN} en esta sesión · ahora el siguiente</span></div>`; const m = $('#rgMonto'); if (m) m.focus(); render(); if (ctaAbierta() && S.ctaFicha) pintarCtaFicha(); if (tjAbierta()) pintarTjFicha(true); return; }
     $('#modalRoot').innerHTML = ''; S.regF = null; S._regN = 0; S.regCtrl = null; render(); if (regVolverCta()) return;
   } catch (e) {} finally { S._regGuardando = false; document.querySelectorAll('.rg-pie .btn').forEach(x => x.disabled = false); }
@@ -7334,7 +7343,7 @@ function ctaCerrarPag() { const r = document.getElementById('ctaRoot'); if (r) r
 function pintarCtaFicha() {
   /* Detalle de una cuenta como en Registro Contable: pestañas Diario / Mensual / Anual, flechas para cambiar de período,
      franja Depósito · Retiro · Balance · Saldo del período y, en Diario, los registros por día con el saldo que quedó después de cada uno. */
-  const n = S.ctaFicha; if (!n) return; if (S.selCtx !== 'tj' && S.ctaSelCta !== n) { ctaSel().clear(); S.ctaSelMenu = null; S.ctaSelCta = n; } if (S.selCtx === 'tj' && !tjAbierta()) { S.selCtx = 'cta'; ctaSel().clear(); S.ctaSelMenu = null; S.ctaSelCta = n; } const d = ctaDatos(n); const i = d.i; const enSel = ctaSel().size > 0; const fmt = v => ctaFmt(v, i.mon); const sinSaldo = !!i.pago;
+  const n = S.ctaFicha; if (!n) return; S._verCta = S._ver; if (S.selCtx !== 'tj' && S.ctaSelCta !== n) { ctaSel().clear(); S.ctaSelMenu = null; S.ctaSelCta = n; } if (S.selCtx === 'tj' && !tjAbierta()) { S.selCtx = 'cta'; ctaSel().clear(); S.ctaSelMenu = null; S.ctaSelCta = n; } const d = ctaDatos(n); const i = d.i; const enSel = ctaSel().size > 0; const fmt = v => ctaFmt(v, i.mon); const sinSaldo = !!i.pago;
   const num = v => (i.mon === 'USD' ? '$ ' : '') + Math.abs(v).toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2});
   const sNum = v => (v < -0.004 ? '-' : '') + num(v);
   const vista = S.ctaVista || 'd'; const mHoy = hoy().slice(0, 7);
