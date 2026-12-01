@@ -889,7 +889,7 @@ body.cta-abierta{overflow:hidden}
 .cta-cerr .cta-chev{transform:rotate(0)}.cta-cerr .cta-gh{border-bottom:0}
 @media (hover:hover){.cta-gh[data-act]:hover{filter:brightness(.97)}}
 .cta-colbar{justify-content:flex-end;margin-bottom:-6px;gap:8px;flex-wrap:wrap}.cta-agr{display:inline-flex;gap:2px;padding:3px;border-radius:18px;background:var(--glass);border:1px solid var(--glass-line);margin-right:auto}.cta-agr button{border:0;background:transparent;color:var(--muted);font:600 12.5px inherit;font-family:inherit;padding:6px 14px;border-radius:15px;cursor:pointer;transition:background .2s var(--ease-ios),color .2s}.cta-agr button.on{background:var(--panel);color:var(--fg);box-shadow:0 2px 8px rgba(0,0,0,.14)}
-.cta-bco{font-weight:600;color:var(--azul)}
+.cta-bco{font-weight:600;color:var(--azul)}.pr-del{display:flex;justify-content:flex-end;align-items:center;gap:8px;padding:0 14px 10px;margin-top:-4px;border-bottom:1px solid var(--line)}
 .deb-bar{height:4px;border-radius:2px;background:var(--line);margin:6px 0 4px;max-width:260px;overflow:hidden}.deb-bar i{display:block;height:100%;border-radius:2px;background:var(--bad);transition:width .5s var(--ease-ios)}
 .cta-gt .note{font-family:var(--font, inherit);font-family:Inter,system-ui,sans-serif;font-weight:500}.deb-disp b{font-weight:700}.deb-t{font-weight:700;margin-left:4px}.deb-t.neg{color:var(--bad)}.deb-t.pos{color:var(--good)}.cta-deb .pr-v{display:flex;flex-direction:column;align-items:flex-end}.tj-bcos{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.tj-bcos .chip{font-weight:600}
 .cta-gh .cta-gt{margin-left:auto;font-weight:600;font-size:12.5px;white-space:nowrap}
@@ -4239,6 +4239,9 @@ function totProy(c) {
   const pend = bandeja().filter(t => { const s = sugerido(t); return s && s.id === c.id; }).length;
   return {R, desde: fechas[0], hasta: fechas[fechas.length - 1], pend, filas: R.filas};
 }
+// proyBorrable: un proyecto se puede eliminar si no tiene ningún registro ni micro proyectos (solo el administrador).
+const proyBorrable = c => esAdmin() && !totProy(c).filas && !microsDe(c.id).length;
+const proyBorrarBtn = c => `<button class="btn sm ${S.confirmElim === c.id ? 'danger' : 'ghost danger'}" data-act="eliminarProy" data-c="${esc(c.id)}" title="Eliminar este proyecto: no tiene registros">${S.confirmElim === c.id ? '¿Eliminar? Sí' : 'Eliminar'}</button>`;
 // vProyectos: VISTA PROYECTOS: lista de proyectos con totales.
 function vProyectos() {
   const a = esAdmin();
@@ -4247,13 +4250,13 @@ function vProyectos() {
     <td class="small mono">${x.desde ? fFecha(x.desde) + ' – ' + fFecha(cerrado(c) ? c.cerradoEl : x.hasta) : '—'}</td>
     <td class="num">${L(x.R.ingreso)}</td><td class="num">${L(x.R.egreso)}</td><td class="num ${x.R.ingreso - x.R.egreso < 0 ? 'neg' : ''}">${L(x.R.ingreso - x.R.egreso)}</td>
     <td>${cerrado(c) ? `<span class="chip">Cerrado ${fFecha(c.cerradoEl)}</span>` : x.R.pendientes ? `<span class="chip warn">${x.R.pendientes} por validar</span>` : x.pend ? `<span class="chip warn">${x.pend} en bandeja</span>` : '<span class="chip app">Al día</span>'}</td>
-    <td><a class="btn sm" href="${hrefC(c)}">Abrir</a></td></tr>`; };
+    <td><div class="row" style="gap:6px;flex-wrap:nowrap;justify-content:flex-end"><a class="btn sm" href="${hrefC(c)}">Abrir</a>${proyBorrable(c) ? proyBorrarBtn(c) : ''}</div></td></tr>`; };
   const tabla = (lista, vacio) => lista.length ? `<div class="tbl-wrap"><table><thead><tr><th>Proyecto</th><th>Periodo</th><th class="num">Ingresos</th><th class="num">Egresos</th><th class="num">Saldo</th><th>Estado</th><th></th></tr></thead><tbody>${lista.map(fila).join('')}</tbody></table></div>` : `<div class="empty">${vacio}</div>`;
   // Teléfono: cada proyecto en una fila compacta (nombre, período y totales a la izquierda; saldo y estado a la derecha); toda la fila abre el proyecto.
   const estado = (c, x) => cerrado(c) ? `<span class="chip">Cerrado ${fFecha(c.cerradoEl)}</span>` : x.R.pendientes ? `<span class="chip warn">${x.R.pendientes} por validar</span>` : x.pend ? `<span class="chip warn">${x.pend} en bandeja</span>` : '<span class="chip ok">Al día</span>';
   const filaM = c => { const x = totProy(c); const sal = x.R.ingreso - x.R.egreso;
     return `<a class="pr-f" href="${hrefC(c)}"><div class="pr-i"><b>${esc(c.nombre)}</b><div class="cat">${x.desde ? fFecha(x.desde) + ' – ' + fFecha(cerrado(c) ? c.cerradoEl : x.hasta) : 'Sin movimientos'}${a && c.incluye ? ' · clave ' + esc(c.incluye) : ''}</div><div class="cat">Ingresos ${L(x.R.ingreso)} · Egresos ${L(x.R.egreso)}</div></div>
-      <div class="pr-v"><span class="num ${sal < 0 ? 'neg' : ''}">${L(sal)}</span>${estado(c, x)}</div><span class="pr-ir" aria-hidden="true">›</span></a>`; };
+      <div class="pr-v"><span class="num ${sal < 0 ? 'neg' : ''}">${L(sal)}</span>${estado(c, x)}</div><span class="pr-ir" aria-hidden="true">›</span></a>${proyBorrable(c) ? `<div class="pr-del"><span class="note">Sin registros</span>${proyBorrarBtn(c)}</div>` : ''}`; };
   const k = S.proyTab === 'ce' ? 'ce' : 'ab'; const lista = k === 'ce' ? ce : ab; const vacio = k === 'ce' ? 'No hay proyectos cerrados.' : (a ? '<b>No hay proyectos abiertos</b>Crea uno con “+ Nuevo proyecto”.' : 'No tienes proyectos abiertos.');
   return `<div class="stack">
     <div class="row" style="justify-content:space-between;align-items:flex-end;gap:10px;flex-wrap:nowrap"><div style="min-width:0"><div class="eyebrow">Proyectos</div><h1>${ab.length} ${ab.length === 1 ? 'proyecto abierto' : 'proyectos abiertos'}</h1>
@@ -8185,10 +8188,10 @@ document.addEventListener('click', async e => {
   }
   if (act === 'reabrir') { const c = ctrlById(b.dataset.c); c.estado = 'abierto'; c.cerradoEl = null; return guardarControl(c).then(() => { derive(); render(); toast('Proyecto reabierto'); }).catch(() => {}); }
   if (act === 'eliminarProy') {
-    const c = ctrlById(b.dataset.c); if (!c || totProy(c).filas) return;
-    if (S.confirmElim !== c.id) { S.confirmElim = c.id; return render(); }
-    S.confirmElim = null; await q(sb.from('controles').delete().eq('id', c.id), 'Proyecto eliminado').catch(() => null);
-    S.ctrls = S.ctrls.filter(x => x.id !== c.id); location.hash = 'proyectos'; return;
+    const c = ctrlById(b.dataset.c); if (!c || totProy(c).filas || microsDe(c.id).length) return toast('Ese proyecto tiene registros o micro proyectos: no se puede eliminar.');
+    if (S.confirmElim !== c.id) { S.confirmElim = c.id; clearTimeout(S.confirmT3); S.confirmT3 = setTimeout(() => { if (S.confirmElim === c.id) { S.confirmElim = null; render(); } }, 5000); return render(); }
+    S.confirmElim = null; try { await q(sb.from('controles').delete().eq('id', c.id), 'Proyecto eliminado'); } catch (e) { return render(); }
+    S.ctrls = S.ctrls.filter(x => x.id !== c.id); derive(); if (location.hash.replace('#', '') !== 'proyectos') location.hash = 'proyectos'; else render(); return;
   }
   if (act === 'nuevoCtrl') {
     const nom = $('#nuevoNombre').value.trim(); if (!nom) return toast('Escribe un nombre.');
