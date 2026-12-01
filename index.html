@@ -889,7 +889,9 @@ body.cta-abierta{overflow:hidden}
 .cta-cerr .cta-chev{transform:rotate(0)}.cta-cerr .cta-gh{border-bottom:0}
 @media (hover:hover){.cta-gh[data-act]:hover{filter:brightness(.97)}}
 .cta-colbar{justify-content:flex-end;margin-bottom:-6px;gap:8px;flex-wrap:wrap}.cta-agr{display:inline-flex;gap:2px;padding:3px;border-radius:18px;background:var(--glass);border:1px solid var(--glass-line);margin-right:auto}.cta-agr button{border:0;background:transparent;color:var(--muted);font:600 12.5px inherit;font-family:inherit;padding:6px 14px;border-radius:15px;cursor:pointer;transition:background .2s var(--ease-ios),color .2s}.cta-agr button.on{background:var(--panel);color:var(--fg);box-shadow:0 2px 8px rgba(0,0,0,.14)}
-.cta-bco{font-weight:600;color:var(--azul)}.tj-bcos{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.tj-bcos .chip{font-weight:600}
+.cta-bco{font-weight:600;color:var(--azul)}
+.deb-bar{height:4px;border-radius:2px;background:var(--line);margin:6px 0 4px;max-width:260px;overflow:hidden}.deb-bar i{display:block;height:100%;border-radius:2px;background:var(--bad);transition:width .5s var(--ease-ios)}
+.cta-gt .note{font-family:var(--font, inherit);font-family:Inter,system-ui,sans-serif;font-weight:500}.deb-disp b{font-weight:700}.deb-t{font-weight:700;margin-left:4px}.deb-t.neg{color:var(--bad)}.deb-t.pos{color:var(--good)}.cta-deb .pr-v{display:flex;flex-direction:column;align-items:flex-end}.tj-bcos{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.tj-bcos .chip{font-weight:600}
 .cta-gh .cta-gt{margin-left:auto;font-weight:600;font-size:12.5px;white-space:nowrap}
 .cta-ico{width:10px;height:10px;border-radius:3px;flex:none;background:var(--line)}
 .cta-efectivo{background:var(--good)}.cta-banco{background:var(--azul)}.cta-debito{background:var(--ca)}.cta-credito{background:var(--bad)}.cta-ahorro{background:var(--cc)}.cta-prestamo{background:var(--cb)}.cta-otros{background:var(--muted)}
@@ -7243,13 +7245,14 @@ function vCtaLista(tab) {
   const claves = porBanco ? [...grupos.keys()].sort((a, b) => (a === 'b:') - (b === 'b:') || String(bNom.get(a)).localeCompare(String(bNom.get(b)), 'es'))
     : [...grupos.keys()].sort((a, b) => (a === '' ? 1e6 : orden.indexOf(a)) - (b === '' ? 1e6 : orden.indexOf(b)));
   const fila = i => { const d = ctaDatos(i.n); const mesN = d.filas.filter(f => f.t.mes === hoy().slice(0, 7)).length;
+    if (i.pago && !ord) return ctaFilaDeb(i, d, porBanco);
     const sub = [!porBanco && i.banco ? '<span class="cta-bco">' + esc(i.banco) + '</span>' : porBanco && i.tipo ? esc(i.tipo.nombre) : '', i.cfg.alias ? esc(i.n) : '', i.mon === 'USD' ? 'dólares' : '', i.pago ? 'se descuenta de ' + esc(i.pago) : '', mesN ? mesN + ' mov. este mes' : '', i.oculta ? '<span class="chip">inhabilitada</span>' : '', i.incl ? '' : 'fuera del total'].filter(Boolean).join(' · ');
     const val = i.pago ? `<span class="note">en ${esc(ctaInfo(i.pago).nom)}</span>` : `<span class="num ${d.saldo < -0.004 ? 'neg' : ''}">${d.est && i.mon === 'USD' ? '≈ ' : ''}${ctaFmt(d.saldo, i.mon)}</span>${i.mon === 'USD' && tasa ? `<span class="cat num">≈ ${L(crR2(d.saldo * tasa))}</span>` : ''}`;
     return `<div class="pr-f cta-r ${ord ? 'cta-ord' : ''}" ${ord ? '' : 'data-act="ctaSel" role="button" tabindex="0"'} data-n="${esc(i.n)}">${asa('cta', i.n)}${ctaClsIco(i.clase)}<div class="pr-i"><b>${esc(i.nom)}</b><div class="cat">${sub}</div></div><div class="pr-v">${val}</div><span class="pr-ir" aria-hidden="true">›</span></div>`; };
   const bloques = claves.map(k => { const l = grupos.get(k); if (porBanco) return ctaBloqueBanco(k, bNom.get(k), l, fila, mixto); const tp = ctTipo(k); const tot = ctaTotales(l);
     const tt = tp && CTA_DEUDA.has(tp.clase) ? [tot.debL, tot.debU] : [tot.capL, tot.capU];
     const ck = tp ? tp.id : '_'; const cerr = ctaCol().has(ck);
-    return `<div class="panel cta-g ${ord ? 'cta-ord' : ''} ${cerr ? 'cta-cerr' : ''}" data-tipo="${esc(tp ? tp.id : '')}"><div class="cta-gh" data-act="ctaGTog" data-k="${esc(ck)}" role="button" tabindex="0" aria-expanded="${!cerr}" title="${cerr ? 'Expandir' : 'Contraer'}${tp ? ' · en la computadora: mantén presionado y arrastra para moverlo' : ''}">${tp ? asa('tipo', tp.id) : ''}<span class="cta-chev" aria-hidden="true">›</span>${ctaClsIco(tp ? tp.clase : '')}<b>${tp ? esc(tp.nombre) : 'Sin tipo'}</b><span class="note">${l.length}</span><span class="num cta-gt ${tt[0] < -0.004 ? 'neg' : ''}">${tp && tp.incluir_total === false ? '<span class="note">fuera del total</span>' : mixto(...tt)}</span></div>${cerr ? '' : ctaFilasTj(l, fila)}</div>`; }).join('');
+    return `<div class="panel cta-g ${ord ? 'cta-ord' : ''} ${cerr ? 'cta-cerr' : ''}" data-tipo="${esc(tp ? tp.id : '')}"><div class="cta-gh" data-act="ctaGTog" data-k="${esc(ck)}" role="button" tabindex="0" aria-expanded="${!cerr}" title="${cerr ? 'Expandir' : 'Contraer'}${tp ? ' · en la computadora: mantén presionado y arrastra para moverlo' : ''}">${tp ? asa('tipo', tp.id) : ''}<span class="cta-chev" aria-hidden="true">›</span>${ctaClsIco(tp ? tp.clase : '')}<b>${tp ? esc(tp.nombre) : 'Sin tipo'}</b><span class="note">${l.length}</span><span class="num cta-gt ${tt[0] < -0.004 ? 'neg' : ''}">${l.every(x => x.pago) ? ctaDebGrupo(l) : tp && tp.incluir_total === false ? '<span class="note">fuera del total</span>' : mixto(...tt)}</span></div>${cerr ? '' : ctaFilasTj(l, fila)}</div>`; }).join('');
   const nCerr = claves.filter(k => ctaCol().has(k || '_')).length;
   if (porBanco && !lista.some(i => i.banco)) avisosB = `<div class="tj-aviso"><span>Todavía ninguna cuenta tiene banco. Ábrela, toca <b>✎ Editar</b> y elige su <b>banco o entidad</b>; las de tarjeta de crédito toman el banco de su tarjeta.</span></div>`;
   const agrSeg = ord ? '' : `<div class="cta-agr" role="group" aria-label="Agrupar cuentas"><button class="${porBanco ? '' : 'on'}" data-act="ctaAgr" data-v="tipo" aria-pressed="${!porBanco}">Por tipo</button><button class="${porBanco ? 'on' : ''}" data-act="ctaAgr" data-v="banco" aria-pressed="${porBanco}">Por banco</button></div>`;
@@ -7258,6 +7261,26 @@ function vCtaLista(tab) {
   return `${ord ? '' : kpis}${ord ? ayuda : avisos + avisosB}${bloques ? barraCol + `<div class="cta-mat">${bloques}</div>` : ''}${bloques ? '' : `<div class="panel"><div class="bd note">${clases ? 'No hay cuentas de esta clase. Asigna el tipo de cada cuenta en Administración.' : 'Todavía no hay cuentas: sincroniza los registros de la app.'}</div></div>`}
     ${nOc ? `<button class="btn sm ghost" data-act="ctaVerOc" style="align-self:flex-start">${S.ctaVerOc ? 'Esconder' : 'Mostrar'} ${nOc} ${nOc === 1 ? 'cuenta inhabilitada' : 'cuentas inhabilitadas'}</button>` : ''}`;
 }
+// Tarjetas de débito: su saldo vive en la cuenta de la que se descuentan, así que en la lista se muestra lo que se ha
+// gastado con ellas este mes (con el mes anterior como referencia), cuántas compras, la última y lo disponible en la cuenta.
+function ctaDebMes(i, d) {
+  const m = hoy().slice(0, 7); const [y, mm] = m.split('-').map(Number); const ma = mm === 1 ? (y - 1) + '-12' : y + '-' + String(mm - 1).padStart(2, '0');
+  let g = 0, gA = 0, n = 0, ult = null; d.filas.forEach(f => { if (f.t.fecha > hoy()) return; if (f.v < 0) { if (f.t.mes === m) { g -= f.v; n++; } else if (f.t.mes === ma) gA -= f.v; } if (f.v < 0) ult = f; });
+  const p = ctaDatos(i.pago); return {g: crR2(g), gA: crR2(gA), n, ult, disp: p ? p.saldo : null, pmon: ctaInfo(i.pago).mon, mes: m};
+}
+function ctaFilaDeb(i, d, porBanco) {
+  const x = ctaDebMes(i, d); const pc = x.gA > 0 ? Math.round((x.g / x.gA - 1) * 100) : null; const ancho = Math.min(100, x.gA > 0 ? x.g / x.gA * 100 : x.g > 0 ? 100 : 0);
+  const mesTxt = new Date(x.mes + '-15T12:00:00').toLocaleDateString('es', {month: 'short'}).replace('.', '');
+  const ult = x.ult ? `última ${fFecha(x.ult.t.fecha).slice(0, 5)} · ${esc(String(x.ult.t.det || x.ult.t.nota || x.ult.t.cat || '').slice(0, 28))}` : 'sin compras todavía';
+  const sub = [!porBanco && i.banco ? '<span class="cta-bco">' + esc(i.banco) + '</span>' : '', x.n ? `${x.n} ${x.n === 1 ? 'compra' : 'compras'} en ${mesTxt}` : `sin compras en ${mesTxt}`, ult, i.oculta ? '<span class="chip">inhabilitada</span>' : ''].filter(Boolean).join(' · ');
+  const tend = pc == null ? '' : `<span class="deb-t ${pc > 0 ? 'neg' : 'pos'}" title="Comparado con todo el mes anterior (${L(x.gA)})">${pc > 0 ? '▲' : '▼'} ${Math.abs(pc)}%</span>`;
+  return `<div class="pr-f cta-r cta-deb" data-act="ctaSel" role="button" tabindex="0" data-n="${esc(i.n)}">${ctaClsIco(i.clase)}<div class="pr-i"><b>${esc(i.nom)}</b><div class="cat">${sub}</div>
+      <div class="deb-bar" title="Gastado este mes frente al mes anterior"><i style="width:${ancho.toFixed(1)}%"></i></div>
+      <div class="cat deb-disp">Disponible en ${esc(ctaInfo(i.pago).nom)}: <b class="num ${x.disp != null && x.disp < -0.004 ? 'neg' : ''}">${x.disp != null ? ctaFmt(x.disp, x.pmon) : '—'}</b></div></div>
+    <div class="pr-v"><span class="num ${x.g > 0 ? 'neg' : ''}">${ctaFmt(x.g, i.mon)}</span><span class="cat">este mes ${tend}</span></div><span class="pr-ir" aria-hidden="true">›</span></div>`;
+}
+function ctaDebGrupo(l) { let g = 0; l.forEach(i => { const x = ctaDebMes(i, ctaDatos(i.n)); g += i.mon === 'USD' ? (tasaUSD() ? x.g * tasaUSD() : 0) : x.g; });
+  return `<span class="note">gastado este mes</span> <span class="neg">${L(crR2(g))}</span>`; }
 // ctaAgr: cómo se agrupan las cuentas (por tipo o por banco); se recuerda en este navegador.
 function ctaAgr() { if (S.ctaAgrV == null) { try { S.ctaAgrV = localStorage.getItem('cg_ctaAgr') || 'tipo'; } catch (e) { S.ctaAgrV = 'tipo'; } } return S.ctaAgrV; }
 // ctaBloqueBanco: un banco con sus cuentas: lo que tienes (capital) y lo que le debes (tarjetas, préstamos).
