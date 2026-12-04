@@ -889,8 +889,8 @@ body.cta-abierta{overflow:hidden}
 .cta-cerr .cta-chev{transform:rotate(0)}.cta-cerr .cta-gh{border-bottom:0}
 @media (hover:hover){.cta-gh[data-act]:hover{filter:brightness(.97)}}
 .cta-colbar{justify-content:flex-end;margin-bottom:-6px;gap:8px;flex-wrap:wrap}.cta-agr{display:inline-flex;gap:2px;padding:3px;border-radius:18px;background:var(--glass);border:1px solid var(--glass-line);margin-right:auto}.cta-agr button{border:0;background:transparent;color:var(--muted);font:600 12.5px inherit;font-family:inherit;padding:6px 14px;border-radius:15px;cursor:pointer;transition:background .2s var(--ease-ios),color .2s}.cta-agr button.on{background:var(--panel);color:var(--fg);box-shadow:0 2px 8px rgba(0,0,0,.14)}
-.cta-bco{font-weight:600;color:var(--azul)}
-.pl-form{border:1px solid var(--line);border-radius:14px;padding:12px 14px;display:grid;gap:10px}.pl-hist{display:grid;gap:6px}.pl-h{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center}
+.cta-bco{font-weight:600;color:var(--azul)}#btnSync.girando .hico{animation:girar .8s linear infinite}@keyframes girar{to{transform:rotate(360deg)}}@media (prefers-reduced-motion:reduce){#btnSync.girando .hico{animation:none}}
+.tj-ctas-ro{display:grid;gap:6px}.pl-form{border:1px solid var(--line);border-radius:14px;padding:12px 14px;display:grid;gap:10px}.pl-hist{display:grid;gap:6px}.pl-h{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center}
 .pl-lst{display:grid;gap:8px}.pl-v{display:flex;gap:10px;align-items:flex-start;opacity:.78}.pl-v.on{opacity:1}.pl-v b{font-family:var(--mono,ui-monospace,monospace)}
 .tj-plastic.sm{width:30px;height:20px;flex:none;margin-top:2px}.tj-plastic.viejo{filter:grayscale(1);opacity:.6}
 .tjm-u4{font-family:var(--mono,ui-monospace,monospace);font-weight:600}.tjm-u4.viejo{color:var(--muted)}.pr-del{display:flex;justify-content:flex-end;align-items:center;gap:8px;padding:0 14px 10px;margin-top:-4px;border-bottom:1px solid var(--line)}
@@ -1436,7 +1436,7 @@ html.lado-anim .lado-btn svg{transition:transform .3s var(--ease-ios)}
     <nav class="tabs" id="tabs"></nav>
     <div class="row" style="gap:8px">
       <span class="sync-meta" id="syncMeta"></span>
-      <button class="btn pri hbtn" id="btnSync" hidden title="Sincronizar" aria-label="Sincronizar"><svg class="hico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.3-4.9L4 8"/><path d="M4 3v5h5"/><path d="M4 13a8 8 0 0 0 14.3 4.9L20 16"/><path d="M20 21v-5h-5"/></svg><span class="htx">Sincronizar</span></button>
+      <button class="btn pri hbtn" id="btnSync" hidden title="Actualizar datos" aria-label="Actualizar datos"><svg class="hico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.3-4.9L4 8"/><path d="M4 3v5h5"/><path d="M4 13a8 8 0 0 0 14.3 4.9L20 16"/><path d="M20 21v-5h-5"/></svg><span class="htx">Actualizar</span></button>
       <button class="btn ghost tema-btn" id="btnTema" data-act="tema" title="Tema" aria-label="Cambiar tema"></button>
       <span id="userBox"></span>
     </div>
@@ -1831,6 +1831,14 @@ async function arrancarCopia() { const uid = uidGuardado(); if (!uid) return fal
   return true; }
 // refrescarFondo: trae los datos nuevos sin tapar la pantalla; si no hay internet, se queda con la copia.
 let _refrescando = false;
+// Actualizar: vuelve a traer todo de la base (la app trabaja 100 % en la web; ya no hay sincronización con Registro Contable).
+const ultAct = () => { try { const v = localStorage.getItem('cg_ultimaRed'); return v ? new Date(v) : null; } catch (e) { return null; } };
+async function actualizarAhora() {
+  if (navigator.onLine === false) return toast('Sin conexión: se muestra la última copia guardada.');
+  const bs = $('#btnSync'); if (bs) bs.classList.add('girando'); await refrescarFondo(); if (bs) bs.classList.remove('girando');
+  if (S._sinRed) return toast('No se pudo actualizar: revisa tu conexión.');
+  if ($('#syncMeta')) { const ls = ultAct(); $('#syncMeta').textContent = ls ? `Actualizado: ${ls.toLocaleString('es-HN', {dateStyle: 'medium', timeStyle: 'short'})}` : ''; }
+  toast('Datos al día'); }
 async function refrescarFondo() { if (_refrescando) return; _refrescando = true; const ind = document.getElementById('cargaFondo'); if (ind) ind.hidden = false;
   try { await cargarTodo(); S._sinRed = false; derive(); if (!document.querySelector('#modalRoot .modal') && !document.querySelector('input:focus,textarea:focus,select:focus')) render(); offBarra(); try { localStorage.setItem('cg_ultimaRed', new Date().toISOString()); } catch (e) {} setTimeout(offEnviar, 1500); if (esAdmin() && !refrescarFondo._extras) { refrescarFondo._extras = true; detectarServidor(); rellenarDatosApp().catch(() => {}); iniciarHistorial().catch(() => {}); } }
   catch (e) { S._sinRed = true; offBarra(); }
@@ -2001,9 +2009,9 @@ function renderTabs() {
     const c0 = /^[cp]-/.test(S.view) ? ctrlById(S.view.slice(2)) : null; $('#hdTitulo').textContent = T[S.view] || (c0 ? (S.view.startsWith('p-') ? 'Proyectos' : (c0.corto || c0.nombre)) : 'Control de Gastos'); }
   renderTabbar(cur, gestO, adm); pildoras();
   { const tb = $('#tabs'), ca = tb.querySelector('[aria-current]'); if (ca && tb.scrollWidth > tb.clientWidth) tb.scrollLeft = ca.offsetLeft - (tb.clientWidth - ca.offsetWidth) / 2; }
-  $('#btnSync').hidden = !a;
-  const ls = S.aj.ultimaSync;
-  $('#syncMeta').textContent = a ? (ls ? `Sincronizado: ${new Date(ls.at).toLocaleString('es-HN', {dateStyle: 'medium', timeStyle: 'short'})}` : 'Sin sincronizar') : '';
+  $('#btnSync').hidden = false;   // ya no hay sincronización con la app: el botón vuelve a traer los datos de la base
+  const ls = ultAct();
+  $('#syncMeta').textContent = ls ? `Actualizado: ${ls.toLocaleString('es-HN', {dateStyle: 'medium', timeStyle: 'short'})}` : '';
   $('#userBox').innerHTML = `<span class="small"><b>${esc(S.me.nombre || S.me.email)}</b>${a ? ' · admin' : ''}</span><a class="btn sm ghost hbtn" href="guia.html?n=${encodeURIComponent(((S.me.nombre || '').trim().split(/\s+/)[0]) || '')}&p=${encodeURIComponent(S.me.persona || '')}${esAdmin() ? '&a=1' : ''}" target="_blank" rel="noopener" title="Cómo funciona la plataforma" aria-label="Guía"><svg class="hico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2Z"/><path d="M4 21V5"/><path d="M9 8h6M9 12h4"/></svg><span class="htx">Guía</span></a><button class="btn sm ghost hbtn" data-act="fidCfg" title="Bloqueo con Face ID" aria-label="Bloqueo con Face ID"${fidCfg() && fidCfg().uid === S.me.id ? ' aria-pressed="true"' : ''}><svg class="hico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 ${fidCfg() && fidCfg().uid === S.me.id ? '8 0v3' : '7.6-1.7'}"/></svg><span class="htx">Bloqueo</span></button><button class="btn sm ghost hbtn" data-act="salir" title="Salir" aria-label="Salir"><svg class="hico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"/><path d="M10 17l-5-5 5-5"/><path d="M5 12h11"/></svg><span class="htx">Salir</span></button>`;
 }
 
@@ -2066,7 +2074,7 @@ function masPintar() { const r = $('#masRoot'); if (!r) return; if (!S.masAbiert
   r.innerHTML = `<div class="mas-bg" data-act="masCerrar"></div><div class="mas-sheet" role="dialog" aria-modal="true" aria-label="Más opciones"><div class="mas-grab" aria-hidden="true"></div>
     <div class="mas-hd"><b>Más</b><span>${esc(S.me.nombre || S.me.email)}${a ? ' · admin' : ''}</span></div>
     ${adm ? `<div class="mas-grp">${adm}</div>` : ''}
-    <div class="mas-grp">${a ? fila('sync', 'Sincronizar', `<span class="mas-v">${ls ? new Date(ls.at).toLocaleString('es-HN', {day: '2-digit', month: 'short', hour: 'numeric', minute: '2-digit'}) : ''}</span>`, 'data-act="masSync"') : ''}
+    <div class="mas-grp">${fila('sync', 'Actualizar datos', `<span class="mas-v">${ultAct() ? ultAct().toLocaleString('es-HN', {day: '2-digit', month: 'short', hour: 'numeric', minute: '2-digit'}) : ''}</span>`, 'data-act="masSync"')}
       ${fila('guia', 'Guía', '', `href="${guia}" target="_blank" rel="noopener" data-act="masCerrar"`)}
       ${fila('bloqueo', 'Bloqueo con Face ID', `<span class="mas-v ${fid ? 'ok' : ''}">${fid ? 'Activado' : 'Desactivado'}</span>`, 'data-act="masFid"')}
       ${fila('tema', 'Tema', `<span class="mas-v">${NOM_TEMA[temaActual()] || ''}</span>`, 'data-act="tema"')}
@@ -4056,6 +4064,7 @@ function regCtrlHtml(F) { const R = S.regCtrl; const c = ctrlById(R.cid); if (!c
   const donde = `<b>${esc(c.nombre)}</b>${c.porMes && R.mes && R.mes !== 'general' ? ' · ' + esc(mesLargo(R.mes)) : ''}`;
   if (!['gasto', 'ingreso'].includes(F.tipo)) return `<div class="rg-ctl note">Los traslados y ajustes no se asignan a ${donde}.</div>`;
   return `<div class="rg-ctl"><span>Se asigna a ${donde} como</span><select class="in" id="rgCtlTipo">${tipoOptions(c, eg ? R.tipoE : R.tipoI, eg ? 'egreso' : 'ingreso', R.mes)}</select>${c.porMes ? '<span class="note">en el mes de la fecha del registro</span>' : ''}</div>`; }
+document.addEventListener('change', e => { if (e.target.id === 'tfTit') { const c = $('#tfCtasN'); if (c) c.hidden = !!e.target.value; } });
 document.addEventListener('change', e => { if (e.target.id !== 'rgCtlTipo' || !S.regF) return; const V = regVincActual(S.regF); if (!V) return; S.regCtrl = Object.assign({}, V, {auto: false}); if (S.regF.tipo === 'ingreso') S.regCtrl.tipoI = e.target.value; else S.regCtrl.tipoE = e.target.value; });
 // regAsignarCtrl: asigna al gestor los registros recién creados (gastos e ingresos) con el TIPO elegido.
 async function regAsignarCtrl(ids, tipo, V) { V = V || regVincLeer(); if (!V || !['gasto', 'ingreso'].includes(tipo)) return;
@@ -5836,19 +5845,24 @@ function abrirTjForm(id) {
         <label style="grid-column:1/-1">Notas<input id="tfNotas" value="${v('notas')}"></label>
         ${S.f4b ? `<label>Es extensión de<select id="tfTit"><option value="">No: es la titular</option>${tjs().filter(x => !t || x.id !== t.id).map(x => `<option value="${esc(x.id)}" ${titId === x.id ? 'selected' : ''}>${esc(tjNomC(x))}</option>`).join('')}</select></label>
         <label>Persona (dueño del plástico)<input id="tfPer" value="${v('persona')}" placeholder="Ej.: María"></label>
-        <label>Cuenta para registrar en L<select id="tfCtaL"><option value="">Automática</option>${(t ? t.cuentas || [] : []).map(c => `<option value="${esc(c)}" ${t && t.cta_l === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></label>
-        <label>Cuenta para registrar en $<select id="tfCtaU"><option value="">Automática</option>${(t ? t.cuentas || [] : []).map(c => `<option value="${esc(c)}" ${t && t.cta_usd === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></label>
-        <div class="note" style="grid-column:1/-1">Una extensión no tiene corte ni pagos propios: usa los días y el límite de su titular, y sus gastos caen en el estado de cuenta de la titular. Los registros nuevos van a la cuenta "para registrar" de cada moneda (automática: la primera de esa moneda).</div>` : ''}
+        <div class="note" style="grid-column:1/-1">Una extensión no tiene corte, pagos ni cuentas propias: usa los días y el límite de su titular, y sus cargos se registran en las cuentas de la titular marcados con el plástico de la extensión.</div>` : ''}
       </div>
       ${t ? tjPlForm(t) : ''}
-      <div><div class="row" style="justify-content:space-between;gap:8px;margin-bottom:6px;flex-wrap:nowrap"><span class="eyebrow">Cuentas de la app que forman la tarjeta</span><span class="note" id="tfCnt"></span></div>
-        <input class="in" id="tfBus" type="search" placeholder="Buscar cuenta (ej.: 5312, BAC, TC)" autocomplete="off" style="max-width:none;margin-bottom:6px">
-        <div class="tj-ctasel">${todas.map(c => `<label class="cr-ck ${usadas.has(c) ? 'muted' : ''}"><input type="checkbox" data-tfc value="${esc(c)}" ${mias.has(c) ? 'checked' : ''}> ${esc(c)} <span class="note">· ${cnt.get(c)}${usadas.has(c) ? ' · en ' + esc(usadas.get(c)) : ''}</span></label>`).join('')}</div></div>
+      ${tjCtasForm(t, titId)}
       <div class="note">El día de pago se toma del mismo mes si es después del corte, o del mes siguiente si es antes. Cada fecha de pago se puede corregir en su período.</div>
       <div class="row" style="justify-content:flex-end"><button class="btn ghost" data-act="cerrarModal">Cancelar</button><button class="btn pri" data-act="tjGuardar">${t ? 'Guardar cambios' : 'Crear tarjeta'}</button></div>
     </div></div></div>`;
   $('#tfBanco').focus({preventScroll: true});
 }
+// tjCtasForm: la tarjeta ES su cuenta (una en lempiras y otra en dólares). Al editar solo se muestran; al crear una titular se crean solas.
+function tjCtasForm(t, titId) {
+  if (t) { const l = (t.cuentas || []).filter(c => !(ctaNombres().includes(c) && ctaInfo(c).elim));
+    return l.length ? `<div class="tj-ctas-ro"><span class="eyebrow">Cuentas de esta tarjeta</span><div class="row" style="gap:6px;flex-wrap:wrap">${l.map(c => `<span class="chip">${esc(c)}</span>`).join('')}</div></div>` : ''; }
+  return `<div class="tj-ctas-ro" id="tfCtasN" ${titId ? 'hidden' : ''}><label class="eyebrow" for="tfMon">Monedas de la tarjeta</label>
+    <select id="tfMon" class="in" style="max-width:280px"><option value="LU">Lempiras y dólares</option><option value="L">Solo lempiras</option><option value="U">Solo dólares</option></select>
+    <div class="note" id="tfCtasPrev">Se crean sus cuentas automáticamente con el banco, el nombre y los últimos 4 dígitos.</div></div>`;
+}
+const tjCtaNombre = (row, mon) => `${row.banco} ${row.nombre}${row.ultimos4 ? ' ' + row.ultimos4 : ''} ${mon === 'USD' ? '$' : 'L'}`.replace(/\s+/g, ' ').trim();
 function tjPlForm(t) {
   const vs = tjVers(t); const col = tjPlCol();
   const hist = vs.length > 1 ? [...vs].reverse().map((v, i) => `<div class="pl-h"><b>•••• ${esc(v.u4)}</b> <span class="note">${v.desde ? fFecha(v.desde) : 'inicio'} – ${v.hasta ? fFecha(v.hasta) : 'hoy'}${v.vence ? ' · vence ' + esc(v.vence) : ''}${v.motivo ? ' · ' + esc(PL_MOT[v.motivo] || v.motivo) : ''}</span>${i === 0 ? ' <button type="button" class="btn sm ghost" data-act="tjPlDeshacer" title="Volver al plástico anterior: quita esta renovación">Deshacer renovación</button>' : ''}</div>`).join('') : '';
@@ -5861,7 +5875,7 @@ function tjPlForm(t) {
       <label>Activo desde<input id="tfPlDesde" type="date" value="${hoy()}"></label>
       <label>Vence (MM/AA)<input id="tfPlVence" maxlength="5" placeholder="12/30"></label>
       <label>Motivo<select id="tfPlMot">${Object.entries(PL_MOT).map(([k, l]) => `<option value="${k}">${l}</option>`).join('')}</select></label>
-      <div class="note" style="grid-column:1/-1">Los registros no se mueven: los anteriores a la fecha quedan con el plástico •••• ${esc(t.ultimos4 || '')} y los nuevos con el nuevo. Si el banco abrió cuentas nuevas para el nuevo plástico, márcalas abajo y deja también las anteriores para conservar su historial.</div>
+      <div class="note" style="grid-column:1/-1">Los registros no se mueven: los anteriores a la fecha quedan con el plástico •••• ${esc(t.ultimos4 || '')} y los nuevos con el nuevo.</div>
     </div></div>`;
 }
 // tjPlAplicar: arma la nueva lista de plásticos si se llenó la renovación (o null si no hay cambio).
@@ -5877,17 +5891,24 @@ function tjPlAplicar(t, row) {
 async function guardarTj() {
   const F = $('#tjF'); const id = F.dataset.id; const n = s => parseFloat(String($(s).value).replace(/[^0-9.]/g, ''));
   const row = {banco: $('#tfBanco').value.trim(), nombre: $('#tfNombre').value.trim(), ultimos4: $('#tfU4').value.trim() || null, limite_usd: n('#tfLim') || null,
-    dia_corte: Math.round(n('#tfCorte')), dia_pago: Math.round(n('#tfPago')), desde: $('#tfDesde').value || null, estado: $('#tfEst').value, notas: $('#tfNotas').value.trim() || null,
-    cuentas: [...document.querySelectorAll('[data-tfc]:checked')].map(i => i.value)};
-  if (S.f4b && $('#tfTit')) { row.titular = $('#tfTit').value || null; row.persona = $('#tfPer').value.trim() || null; row.cta_l = $('#tfCtaL').value || null; row.cta_usd = $('#tfCtaU').value || null;
+    dia_corte: Math.round(n('#tfCorte')), dia_pago: Math.round(n('#tfPago')), desde: $('#tfDesde').value || null, estado: $('#tfEst').value, notas: $('#tfNotas').value.trim() || null};
+  if (id) row.cuentas = (tjById(id).cuentas || []).slice();
+  if (S.f4b && $('#tfTit')) { row.titular = $('#tfTit').value || null; row.persona = $('#tfPer').value.trim() || null;
     const ti = row.titular && tjById(row.titular); if (ti) Object.assign(row, {dia_corte: +ti.dia_corte, dia_pago: +ti.dia_pago, banco: row.banco || ti.banco, nombre: row.nombre || ti.nombre, limite_usd: null}); }
   if (!row.banco || !row.nombre) return toast('Escribe banco y nombre.'); if (!(row.dia_corte >= 1 && row.dia_corte <= 31) || !(row.dia_pago >= 1 && row.dia_pago <= 31)) return toast('Los días de corte y pago van del 1 al 31.');
-  if (!row.cuentas.length) return toast('Elige al menos una cuenta de la app.');
+  // tarjeta titular nueva: se crean sus cuentas (la tarjeta es la cuenta). Una extensión usa las de su titular.
+  let nuevasCtas = [];
+  if (!id) { row.cuentas = [];
+    if (!row.titular) { const mon = ($('#tfMon') || {}).value || 'LU'; nuevasCtas = [...(mon.includes('L') ? ['L'] : []), ...(mon.includes('U') ? ['USD'] : [])].map(m => ({n: tjCtaNombre(row, m), m}));
+      const ya = nuevasCtas.find(c => ctaNombres().some(o => o.toUpperCase() === c.n.toUpperCase())); if (ya) return toast(`Ya existe una cuenta llamada “${ya.n}”: cambia el nombre o los últimos 4 dígitos.`);
+      if (!ctaTipoTC()) return toast('Crea primero un tipo de cuenta de clase "Tarjeta de crédito" en Cuentas → Administración.');
+      row.cuentas = nuevasCtas.map(c => c.n); } }
   if (id && tjPlCol()) { try { const pv = tjPlAplicar(tjById(id), row); if (pv) row.plasticos = pv; } catch (e) { return toast(e.message); } }
   S.tfRenov = false;
   try {
     if (id) { const d = await q(sb.from('tarjetas').update(row).eq('id', id).select(), 'Tarjeta actualizada'); Object.assign(tjById(id), d && d[0] ? d[0] : row); }
-    else { const nueva = Object.assign({id: crUid()}, row); const d = await q(sb.from('tarjetas').insert(nueva).select(), 'Tarjeta creada'); const r = d && d[0] ? d[0] : nueva; S.tj.push(r); S.tjSel = r.id; }
+    else { for (const c of nuevasCtas) await ctaGuardar(c.n, {tipo: ctaTipoTC().id, moneda: c.m, banco: row.banco, dia_corte: row.dia_corte, dia_pago: row.dia_pago, estado: 'activa', origen: 'web', validada: true});
+      const nueva = Object.assign({id: crUid()}, row); const d = await q(sb.from('tarjetas').insert(nueva).select(), 'Tarjeta creada'); const r = d && d[0] ? d[0] : nueva; S.tj.push(r); S.tjSel = r.id; }
     $('#modalRoot').innerHTML = ''; if (S.tjFicha) pintarTjFicha();
   } catch (e) {}
   render();
@@ -8006,7 +8027,7 @@ document.addEventListener('click', async e => {
   if (act === 'salir') { const nc = offCola().length; if (nc) return toast(`Tienes ${nc} ${nc === 1 ? 'cambio' : 'cambios'} sin enviar: conéctate a internet antes de salir.`);
     try { navigator.serviceWorker && navigator.serviceWorker.controller && navigator.serviceWorker.controller.postMessage('limpiarDatos'); } catch (e) {} await copiaBorrar(); _copiaAbierta = false; await sb.auth.signOut(); S.me = null; location.hash = ''; return renderAuth(); }
   if (act === 'guardarSetup') { const u = $('#sbUrl').value.trim().replace(/\/$/, ''), k = $('#sbKey').value.trim(); if (!/^https:\/\/.+/.test(u) || k.length < 20) return toast('Revisa la URL y la clave.'); lsSet('cg-sb-url', u); lsSet('cg-sb-key', k); return location.reload(); }
-  if (act === 'sync') return abrirSync(true);
+  if (act === 'sync') return actualizarAhora();
   if (act === 'syncDirecto') return syncDirecto();
   if (act === 'mas') { S.limite += 300; return render(); }
   if (act === 'asignar') { const tr = b.closest('tr'); const ctrl = $('[data-f=ctrl]', tr).value; const c = ctrlById(ctrl); const g = $('[data-f=grupo]', tr); return asignar([b.dataset.id], ctrl, $('[data-f=tipo]', tr).value, c && c.porMes ? $('[data-f=mes]', tr).value : null, c && c.porMes && g ? g.value : ''); }
@@ -8382,7 +8403,7 @@ document.addEventListener('keydown', e => {
 });
 document.addEventListener('dragover', e => { const d = e.target.closest && e.target.closest('#drop'); if (d) { e.preventDefault(); d.classList.add('on'); } });
 document.addEventListener('drop', async e => { const d = e.target.closest && e.target.closest('#drop'); if (!d) return; e.preventDefault(); d.classList.remove('on'); const f = e.dataTransfer.files[0]; if (f) procesarPayload(await f.text()); });
-$('#btnSync').addEventListener('click', () => navigator.onLine === false ? toast('Sin conexión: la sincronización con la app necesita internet.') : abrirSync(true));
+$('#btnSync').addEventListener('click', actualizarAhora);
 new MutationObserver(() => { if (document.querySelector('#modalRoot [data-thumb]:empty')) cargarMiniaturas(); }).observe($('#modalRoot'), {childList: true});
 let rzT; window.addEventListener('resize', () => { clearTimeout(rzT); rzT = setTimeout(dibujarGraficos, 150); });
 /* ================= TELÉFONO: comodidad al escribir y tablas sin barra horizontal =================
