@@ -890,6 +890,9 @@ body.cta-abierta{overflow:hidden}
 @media (hover:hover){.cta-gh[data-act]:hover{filter:brightness(.97)}}
 .cta-colbar{justify-content:flex-end;margin-bottom:-6px;gap:8px;flex-wrap:wrap}.cta-agr{display:inline-flex;gap:2px;padding:3px;border-radius:18px;background:var(--glass);border:1px solid var(--glass-line);margin-right:auto}.cta-agr button{border:0;background:transparent;color:var(--muted);font:600 12.5px inherit;font-family:inherit;padding:6px 14px;border-radius:15px;cursor:pointer;transition:background .2s var(--ease-ios),color .2s}.cta-agr button.on{background:var(--panel);color:var(--fg);box-shadow:0 2px 8px rgba(0,0,0,.14)}
 .cta-bco{font-weight:600;color:var(--azul)}
+.rg-vl{display:grid;gap:8px}.vl-l{display:grid;grid-template-columns:22px minmax(0,1.3fr) minmax(0,1fr) minmax(0,.9fr) 110px 34px;gap:6px;align-items:center}.vl-l:not(:has(.vl-m)){grid-template-columns:22px minmax(0,1.3fr) minmax(0,1fr) 110px 34px}
+.vl-n{width:22px;height:22px;border-radius:11px;display:grid;place-items:center;font-size:12px;font-weight:700;background:var(--soft,#E3EDF9);color:var(--azul)}.vl-v{text-align:right}.rg-vdiv{justify-self:start;margin-top:2px}
+@media (max-width:620px){.vl-l,.vl-l:not(:has(.vl-m)){grid-template-columns:22px minmax(0,1fr) 104px 34px}.vl-l>.vl-c{grid-column:2/4;grid-row:1}.vl-l>.vl-x{grid-column:4;grid-row:1}.vl-l>.vl-t,.vl-l>span:not(.vl-n){grid-column:2;grid-row:2}.vl-l>.vl-v{grid-column:3;grid-row:2}.vl-l>.vl-m{grid-column:2/4;grid-row:3}}
 .ser-g{display:grid;gap:10px}.ser-it{border:1px solid var(--line);border-radius:16px;padding:12px 14px;display:grid;gap:8px;background:var(--panel)}.ser-it.pausada{opacity:.8}.ser-it.terminada{opacity:.65}
 .ser-top{display:flex;gap:12px;align-items:flex-start}.ser-m{flex:1;min-width:0}.ser-v{display:flex;flex-direction:column;align-items:flex-end;gap:2px;text-align:right}.ser-px{display:flex;flex-direction:column;align-items:flex-end;font-size:13px}
 .ser-ico{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;font-weight:800;flex:none;background:var(--soft,#E3EDF9);color:var(--azul)}.ser-ico.gasto{color:var(--bad)}.ser-ico.ingreso{color:var(--good)}
@@ -4076,21 +4079,44 @@ document.addEventListener('change', e => { if (e.target.id === 'tfTit') { const 
 document.addEventListener('change', e => { if (e.target.id !== 'rgCtlTipo' || !S.regF) return; const V = regVincActual(S.regF); if (!V) return; S.regCtrl = Object.assign({}, V, {auto: false}); if (S.regF.tipo === 'ingreso') S.regCtrl.tipoI = e.target.value; else S.regCtrl.tipoE = e.target.value; });
 // regAsignarCtrl: asigna al gestor los registros recién creados (gastos e ingresos) con el TIPO elegido.
 async function regAsignarCtrl(ids, tipo, V) { V = V || regVincLeer(); if (!V || !['gasto', 'ingreso'].includes(tipo)) return;
-  const txs = ids.map(id => 'W' + id).filter(x => D.byId.get(x)); if (txs.length) await asignar(txs, V.cid, V.tipo, undefined, V.grupo || undefined); }
+  const txs = ids.map(id => 'W' + id).filter(x => D.byId.get(x)); if (!txs.length) return;
+  if (!V.lineas) return asignar(txs, V.cid, V.tipo, undefined, V.grupo || undefined);
+  // División: cada línea lleva su parte (en %) del importe de cada registro; si suman el 100 %, la última se lleva el resto exacto.
+  const ls = V.lineas.filter(x => x.cid && x.pct > 0); const llena = Math.abs(ls.reduce((a, x) => a + x.pct, 0) - 1) < 0.0005;
+  for (let i = 0; i < ls.length; i++) { const x = ls[i]; const ult = llena && i === ls.length - 1;
+    await asignar(txs, x.cid, x.tipo, undefined, x.grupo || undefined, t => ult ? restante(t) : crR2(Math.abs(+t.monto || 0) * x.pct)); derive(); } }
 // Vincular desde el formulario: el administrador elige a qué gestor de gastos o proyecto va el registro nuevo (con su tipo o
 // persona y, si aplica, el micro proyecto). Abierto desde un gestor viene elegido; si no, lo propone la etiqueta del registro.
 function regVincAuto(F) { const etqs = etqLista(F.etq); if (!etqs.length) return null; const t = {etiquetas: etqs};
   const p = proyectos().find(c => !cerrado(c) && etqCoincide(t, [c.incluye, c.nombre, c.corto])); if (p) return {cid: p.id, auto: true};
   for (const c of familiares()) { const x = microsDe(c.id, true).find(x => etqCoincide(t, [x.clave, x.nombre])); if (x) return {cid: c.id, grupo: x.id, auto: true}; } return null; }
 function regVincActual(F) { return S.regCtrl && S.regCtrl.cid ? S.regCtrl : S.regCtrl && S.regCtrl.ninguno ? null : regVincAuto(F); }
+// Vincular dividido: S.regVL = [{cid, tipo, grupo, monto}] reparte el importe entre gestores, proyectos y personas.
+function regVLHtml(F) { const eg = F.tipo === 'gasto'; const mes = (F.fecha || hoy()).slice(0, 7); const tot = Math.abs(numDe(F.monto) || 0);
+  const mon = F.cuenta ? ctaInfo(F.cuenta).mon : 'L'; const L_ = v => ctaFmt(v, mon);
+  const lin = S.regVL.map((x, i) => { const c = ctrlById(x.cid); const mps = c && c.porMes ? microsDe(c.id, true) : [];
+    const tp = c ? (x.tipo || (eg ? c.tipoDefecto || 'COMPARTIDO' : S.me.persona || personasDe(c, mes)[0] || 'COMPARTIDO')) : '';
+    return `<div class="vl-l"><span class="vl-n">${i + 1}</span>${ctrlSelect(x.cid || '', `class="in vl-c" data-i="${i}" aria-label="Gestor o proyecto ${i + 1}"`)}
+      ${c ? `<select class="in vl-t" data-i="${i}" aria-label="Tipo o persona ${i + 1}">${tipoOptions(c, tp, eg ? 'egreso' : 'ingreso', mes)}</select>` : '<span></span>'}
+      ${mps.length ? `<select class="in vl-m" data-i="${i}" aria-label="Micro proyecto ${i + 1}"><option value="">Sin micro</option>${mps.map(m => `<option value="${esc(m.id)}" ${x.grupo === m.id ? 'selected' : ''}>${esc(m.nombre)}</option>`).join('')}</select>` : ''}
+      <input class="in num vl-v" data-i="${i}" inputmode="decimal" value="${x.monto ? esc(String(x.monto)) : ''}" placeholder="0.00" aria-label="Importe de la parte ${i + 1}">
+      <button type="button" class="btn sm ghost vl-x" data-act="vlQuitar" data-i="${i}" aria-label="Quitar la parte ${i + 1}">✕</button></div>`; }).join('');
+  return `<div class="rg-ctl rg-vinc rg-vl"><div class="row" style="justify-content:space-between;gap:8px"><span>Vincular a · dividido</span><span class="row" style="gap:6px"><button type="button" class="btn sm ghost" data-act="vlIguales">Partes iguales</button><button type="button" class="btn sm ghost" data-act="vlUna">Sin dividir</button></span></div>
+    ${lin}<div class="row" style="justify-content:space-between;gap:8px"><button type="button" class="btn sm" data-act="vlAgregar">＋ Otra parte</button><span class="note vl-res" aria-live="polite">${regVLResumen(F)}</span></div></div>`; }
+function regVLResumen(F) { const tot = Math.abs(numDe(F.monto) || 0); const mon = F.cuenta ? ctaInfo(F.cuenta).mon : 'L'; const as = crR2(S.regVL.reduce((a, x) => a + (+x.monto || 0), 0)); const q_ = crR2(tot - as);
+  return !tot ? 'Escribe el importe del registro' : q_ < -0.004 ? `<span class="neg">Te pasaste por ${ctaFmt(-q_, mon)}: lo asignado (${ctaFmt(as, mon)}) supera el importe.</span>` : q_ > 0.004 ? `Asignado ${ctaFmt(as, mon)} de ${ctaFmt(tot, mon)} · <b>quedan ${ctaFmt(q_, mon)}</b> en la bandeja` : `<span class="pos">Repartido completo: ${ctaFmt(tot, mon)}</span>`; }
+function regVLLeerDom() { if (!S.regVL) return; document.querySelectorAll('.rg-vl .vl-l').forEach(row => { const i = +row.querySelector('.vl-c').dataset.i; const x = S.regVL[i]; if (!x) return;
+  x.cid = row.querySelector('.vl-c').value; const t = row.querySelector('.vl-t'); if (t) x.tipo = t.value; const m = row.querySelector('.vl-m'); x.grupo = m ? m.value : ''; x.monto = numDe(row.querySelector('.vl-v').value) || 0; }); }
 function regVincHtml(F) { if (!['gasto', 'ingreso'].includes(F.tipo)) return S.regCtrl && S.regCtrl.cid ? `<div class="rg-ctl note">Los traslados y ajustes no se asignan a gestores ni proyectos.</div>` : '';
+  if (S.regVL) return regVLHtml(F);
   const V = regVincActual(F); const c = V && ctrlById(V.cid); const eg = F.tipo === 'gasto'; const mes = (F.fecha || hoy()).slice(0, 7);
   const tp = c ? (eg ? (V.tipoE || c.tipoDefecto || 'COMPARTIDO') : (V.tipoI || S.me.persona || personasDe(c, mes)[0] || 'COMPARTIDO')) : '';
   const mps = c && c.porMes ? microsDe(c.id, true) : [];
   return `<div class="rg-ctl rg-vinc"><span>Vincular a</span>${ctrlSelect(c ? c.id : '', 'class="in" id="rgVinc" aria-label="Gestor de gastos o proyecto"').replace('<option value="" selected>Elegir…</option>', '').replace('<select class="in" id="rgVinc" aria-label="Gestor de gastos o proyecto">', `<select class="in" id="rgVinc" aria-label="Gestor de gastos o proyecto"><option value="" ${c ? '' : 'selected'}>No vincular</option>`)}
     ${c ? `<span>como</span><select class="in" id="rgCtlTipo" aria-label="Tipo o persona">${tipoOptions(c, tp, eg ? 'egreso' : 'ingreso', mes)}</select>` : ''}
     ${mps.length ? `<select class="in" id="rgVincMp" aria-label="Micro proyecto"><option value="">Sin micro proyecto</option>${mps.map(x => `<option value="${esc(x.id)}" ${V.grupo === x.id ? 'selected' : ''}>${esc(x.nombre)}</option>`).join('')}</select>` : ''}
-    ${c && V.auto ? '<span class="note">por la etiqueta</span>' : c && c.porMes ? '<span class="note">en el mes de la fecha del registro</span>' : ''}</div>`; }
+    ${c && V.auto ? '<span class="note">por la etiqueta</span>' : c && c.porMes ? '<span class="note">en el mes de la fecha del registro</span>' : ''}
+    ${c ? '<button type="button" class="btn sm ghost rg-vdiv" data-act="vlDividir" title="Repartir el importe entre varios gestores, proyectos o personas">÷ Dividir la asignación</button>' : ''}</div>`; }
 // Al editar: si el registro ya está en un gestor o proyecto se muestra a cuál; si no, se puede vincular igual que al crearlo.
 function regVincActuales(F) { if (!F || !F.id || !['gasto', 'ingreso'].includes(F.tipo)) return []; return [...S.movs.values()].filter(m => m.tx_id === 'W' + F.id); }
 function regVincInfo(F) { const l = regVincActuales(F);
@@ -4098,8 +4124,16 @@ function regVincInfo(F) { const l = regVincActuales(F);
     return `<b>${esc(c ? c.nombre : m.control)}</b>${c && c.porMes ? ' · ' + esc(mesLargo(m.mes)) : ''} · ${esc(m.tipo || '')}${mp ? ' · ' + esc(mp.nombre) : ''}${l.length > 1 ? ' · ' + L(m.valor) : ''}`; }).join('<br>')}</span>
     <span class="note">Al guardar, la fila del gestor se actualiza con estos cambios. Para moverla a otro gestor, desvincúlala desde el gestor.</span></div>`; }
 // regVincLeer: lo elegido en el formulario (o null si no se vincula).
-function regVincLeer() { const s = $('#rgVinc'); const cid = s ? s.value : (S.regCtrl && S.regCtrl.cid) || ''; if (!cid || !ctrlById(cid)) return null;
+function regVincLeer() { if (S.regVL) { regVLLeerDom(); const tot = Math.abs(numDe(S.regF && S.regF.monto) || 0); const ls = S.regVL.filter(x => x.cid && ctrlById(x.cid) && x.monto > 0);
+    if (!ls.length || !tot) return null; return {lineas: ls.map(x => ({cid: x.cid, tipo: x.tipo || ctrlById(x.cid).tipoDefecto || 'COMPARTIDO', grupo: x.grupo || '', pct: x.monto / tot}))}; }
+  const s = $('#rgVinc'); const cid = s ? s.value : (S.regCtrl && S.regCtrl.cid) || ''; if (!cid || !ctrlById(cid)) return null;
   const t = $('#rgCtlTipo'), m = $('#rgVincMp'); const c = ctrlById(cid); return {cid, tipo: t ? t.value : c.tipoDefecto || 'COMPARTIDO', grupo: m ? m.value : ''}; }
+document.addEventListener('change', e => { const el = e.target; if (!S.regF || !S.regVL || !el.closest || !el.closest('.rg-vl')) return;
+  if (el.classList.contains('vl-c')) { regVLLeerDom(); const x = S.regVL[+el.dataset.i]; if (x) { x.tipo = ''; x.grupo = ''; } regLeerForm(); S._regFoco = true; return pintarRegForm(); }
+  if (el.classList.contains('vl-t') || el.classList.contains('vl-m')) regVLLeerDom(); });
+document.addEventListener('input', e => { const el = e.target; if (!S.regF || !S.regVL) return;
+  if (el.classList && el.classList.contains('vl-v')) { regVLLeerDom(); const r = $('.rg-vl .vl-res'); if (r) r.innerHTML = regVLResumen(S.regF); }
+  else if (el.id === 'rgMonto') { const r = $('.rg-vl .vl-res'); if (r) { S.regF.monto = el.value; r.innerHTML = regVLResumen(S.regF); } } });
 document.addEventListener('change', e => { const el = e.target; if (!S.regF || !['rgVinc', 'rgVincMp'].includes(el.id)) return; regLeerForm();
   if (el.id === 'rgVinc') { const cid = el.value; S.regCtrl = cid ? {cid, mes: S.regCtrl && S.regCtrl.mes} : {ninguno: true}; }
   else { const V = regVincActual(S.regF); S.regCtrl = Object.assign({}, V || {}, {grupo: el.value, auto: false}); }
@@ -5091,13 +5125,13 @@ document.addEventListener('click', async e => { const b = e.target.closest('[dat
 });
 /* ================= acciones ================= */
 // asignar: Asigna registros de la app a un control (crea movimientos válidos).
-async function asignar(ids, ctrlId, tipo, mesFijo, grupo) {
+async function asignar(ids, ctrlId, tipo, mesFijo, grupo, valorDe) {
   const c = ctrlById(ctrlId); if (!c) return toast('Elige un control o proyecto.'); if (cerrado(c)) return toast('Ese proyecto está cerrado.');
   S.enCurso = S.enCurso || new Set();
   ids = ids.filter(id => !S.enCurso.has(id));
   const rows = ids.map(id => D.byId.get(id)).filter(t => t && restante(t) > 0.005).map(t => ({
     control: c.id, mes: c.porMes ? (mesFijo || t.mes) : 'general', lado: t.code === 0 ? 'ingreso' : 'egreso', fecha: t.fecha, tipo,
-    cat: t.code === 0 ? '' : t.sub, sub: t.code === 0 ? '' : t.nota, descripcion: t.det, detalle: '', valor: restante(t), tx_id: t.id, estado: 'valido', origen: 'app', validado_por: S.me.id, validado_el: new Date().toISOString(), ...snapApp(t), ...(grupo && c.porMes ? {grupo} : {})}));
+    cat: t.code === 0 ? '' : t.sub, sub: t.code === 0 ? '' : t.nota, descripcion: t.det, detalle: '', valor: valorDe ? Math.min(restante(t), valorDe(t)) : restante(t), tx_id: t.id, estado: 'valido', origen: 'app', validado_por: S.me.id, validado_el: new Date().toISOString(), ...snapApp(t), ...(grupo && c.porMes ? {grupo} : {})}));
   if (!rows.length) return;
   ids.forEach(id => { S.sel.delete(id); S.enCurso.add(id); });
   try { await insertarMovs(rows, `${rows.length === 1 ? 'Asignado' : rows.length + ' asignados'} a ${c.corto || c.nombre}`); } catch (e) {} finally { ids.forEach(id => S.enCurso.delete(id)); }
@@ -5958,6 +5992,7 @@ function regCuentasOpts(sel, excluir) {
   return [...g].map(([k, xs]) => `<optgroup label="${esc(k)}">${xs.map(i => `<option value="${esc(i.n)}" ${i.n === sel ? 'selected' : ''}>${esc(i.nom)}${i.mon === 'USD' ? ' ($)' : ''}</option>`).join('')}</optgroup>`).join('');
 }
 function abrirRegForm(id) {
+  S.regVL = null;
   const r = id ? regDe(id) : null; const a = esAdmin();
   const prev = S.regUlt || {};
   S.regF = r ? {id: r.id, tipo: r.tipo, fecha: r.fecha, hora: r.hora || '', cuenta: r.cuenta || '', destino: r.cuenta_destino || '', monto: r.monto, montoD: r.monto_destino, tasa: r.tasa ? String(+r.tasa) : '', comision: r.comision, signo: r.signo || 1, modoAj: 'monto',
@@ -5968,7 +6003,7 @@ function abrirRegForm(id) {
     if (r && r.plastico && F.tj && tjById(r.plastico)) F.tj = r.plastico; }
   S.regVista = 'form'; S.etqNueva = false; S.regFxAbierto = false; S.regPick = null; S.regPickG = null; S.regConfX = false; S.marcNuevo = false; S.marcEdit = false; S._regDupOk = null; S._regN = 0; pintarRegForm();
 }
-function regLeerForm() { const F = S.regF; if (!F) return; const v = id => { const e = $('#' + id); return e ? e.value : undefined; };
+function regLeerForm() { const F = S.regF; if (!F) return; regVLLeerDom(); const v = id => { const e = $('#' + id); return e ? e.value : undefined; };
   [['fecha', 'rgFecha'], ['hora', 'rgHora'], ['cuenta', 'rgCuenta'], ['destino', 'rgDestino'], ['monto', 'rgMonto'], ['montoD', 'rgMontoD'], ['tasa', 'rgTasa'], ['comision', 'rgComision'], ['grupal', 'rgGrupal'], ['subgrupal', 'rgSub'], ['detalle', 'rgDet'], ['desc', 'rgDesc'], ['modoAj', 'rgModoAj'], ['etq', 'rgEtq']].forEach(([k, id]) => { const x = v(id); if (x !== undefined) F[k] = x; }); const nE = v('rgEtqN'); if (nE && nE.trim()) F.etq = etqAgregar(F.etq, nE); }
 // etqAgregar: suma una etiqueta (sin repetir, aunque cambien mayúsculas o acentos; si es un proyecto, con su nombre tal cual).
 function etqAgregar(lista, v) { v = String(v || '').replace(/^#/, '').replace(/,/g, ' ').trim(); if (!v) return lista || ''; const l = etqLista(lista); if (l.some(x => etqNorm(x) === etqNorm(v))) return l.join(', ');
@@ -6229,6 +6264,8 @@ async function regGuardar(seguir) {
   if (!F.id) { const fz = regFirma(row); const hace = Date.now() - 15 * 60e3;
     const igual = S.reg.find(r => r.creado_por === S.me.id && ['oficial', 'pendiente'].includes(r.estado) && Date.parse(r.creado_el) > hace && regFirma(r) === fz);
     if (igual && S._regDupOk !== fz) { S._regDupOk = fz; msg.innerHTML = `<span class="neg">Hace un momento guardaste uno igual (${fFecha(igual.fecha)} · ${L(+igual.monto)}). Si de verdad es otro, toca de nuevo el botón.</span>`; return; } }
+  if (a && S.regVL && (!F.id || !regVincActuales(F).length)) { regVLLeerDom(); const tot = Math.abs(numDe(F.monto) || 0); const as = S.regVL.reduce((x, y) => x + (y.cid ? +y.monto || 0 : 0), 0);
+    if (as - tot > 0.004) return toast('La división suma más que el importe del registro.'); if (S.regVL.some(y => y.monto > 0 && !y.cid)) return toast('Elige el gestor o proyecto de cada parte.'); }
   S._regGuardando = true; document.querySelectorAll('.rg-pie .btn').forEach(x => x.disabled = true); const vinc = a && (!F.id || !regVincActuales(F).length) ? regVincLeer() : null;
   try {
     if (F.id) { const antes = Object.assign({}, regDe(F.id)); row.actualizado_el = new Date().toISOString(); const d = await q(sb.from('registros').update(row).eq('id', F.id).select(), 'Registro actualizado');
@@ -8056,6 +8093,15 @@ document.addEventListener('click', async e => {
   if (act === 'ctaTab') { S.ctaTab = b.dataset.v; const h = S.ctaTab === 'tc' ? '#tarjetas' : S.ctaTab === 'pre' ? '#creditos' : '#cuentas'; if (location.hash !== h) history.replaceState(null, '', h); render(); return window.scrollTo(0, 0); }
   if (act === 'ctaVerOc') { S.ctaVerOc = !S.ctaVerOc; return render(); }
   if (act === 'ctaOrdenar') { S.ctaOrdenar = !S.ctaOrdenar; return render(); }
+  if (['vlDividir', 'vlAgregar', 'vlQuitar', 'vlIguales', 'vlUna'].includes(act) && S.regF) { regLeerForm(); const F = S.regF; const tot = Math.abs(numDe(F.monto) || 0);
+    if (act === 'vlDividir') { const V = regVincLeer() || {}; const c = ctrlById(V.cid); const mitad = crR2(tot / 2);
+      const otro = c ? (tipoOptions(c, '', F.tipo === 'gasto' ? 'egreso' : 'ingreso', (F.fecha || hoy()).slice(0, 7)).match(/<option[^>]*>([^<]*)</g) || []).map(o => o.replace(/<[^>]*>/g, '').replace(/</, '')).find(t => t && t !== V.tipo) : '';
+      S.regVL = [{cid: V.cid || '', tipo: V.tipo || '', grupo: V.grupo || '', monto: mitad}, {cid: V.cid || '', tipo: otro || '', grupo: '', monto: crR2(tot - mitad)}]; }
+    if (act === 'vlAgregar') { const as = S.regVL.reduce((a, x) => a + (+x.monto || 0), 0); const ult = S.regVL[S.regVL.length - 1] || {}; S.regVL.push({cid: ult.cid || '', tipo: '', grupo: '', monto: Math.max(0, crR2(tot - as))}); }
+    if (act === 'vlQuitar') { S.regVL.splice(+b.dataset.i, 1); if (S.regVL.length < 2) { const x = S.regVL[0]; S.regVL = null; S.regCtrl = x && x.cid ? {cid: x.cid, grupo: x.grupo, tipoE: x.tipo, tipoI: x.tipo} : {ninguno: true}; } }
+    if (act === 'vlIguales') { const n = S.regVL.length; const base = Math.floor(tot / n * 100) / 100; S.regVL.forEach((x, i) => x.monto = i === n - 1 ? crR2(tot - base * (n - 1)) : base); }
+    if (act === 'vlUna') { const x = S.regVL[0]; S.regVL = null; S.regCtrl = x && x.cid ? {cid: x.cid, grupo: x.grupo, tipoE: x.tipo, tipoI: x.tipo} : {ninguno: true}; }
+    S._regFoco = true; return pintarRegForm(); }
   if (act === 'serNuevo') { abrirRegForm(); const F = S.regF; if (F) { F.tipo = F.tipo === 'ajuste' ? 'gasto' : F.tipo; F.rep = {frec: 'ultimo', n: 12, cuotas: false, sinFin: !!S.fSer}; S.regPick = 'rep'; pintarRegForm(); } return; }
   if (act === 'serVer') { S.serVer = S.serVer === b.dataset.id ? null : b.dataset.id; return render(); }
   if (act === 'serEditar') { S.serEdit = S.serEdit === b.dataset.id ? null : b.dataset.id; return render(); }
