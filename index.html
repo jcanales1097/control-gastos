@@ -2259,10 +2259,10 @@ function vInicio() {
   const sinTx = a && !D.txs.length;
   return `<div class="stack">
     <div><div class="eyebrow">Inicio</div><h1>Hola, ${esc((S.me.nombre || S.me.email || '').split(' ')[0])}</h1>
-    <div class="note">${a ? 'Tienes el control completo: sincroniza, asigna, valida lo que registren los demás y administra los accesos.' : 'Aquí ves los controles y proyectos que compartes. Puedes registrar gastos e ingresos; quedan por validar hasta que el administrador los revise.'}</div></div>
+    <div class="note">${a ? 'Tienes el control completo: registra, asigna a los gestores, valida lo que registren los demás y administra los accesos.' : 'Aquí ves los controles y proyectos que compartes. Puedes registrar gastos e ingresos; quedan por validar hasta que el administrador los revise.'}</div></div>
     ${a ? `<div class="kpis"><a class="kpi" href="#bandeja"><div class="eyebrow">En la bandeja</div><div class="v">${bandeja().length}</div></a><a class="kpi" href="#validar"><div class="eyebrow">Por validar</div><div class="v ${porValidar().length ? 'warn-t' : ''}">${porValidar().length}</div></a>${cambios().length ? `<a class="kpi" href="#cambios"><div class="eyebrow">Revisar reparto</div><div class="v neg">${cambios().length}</div></a>` : ''}
       <a class="kpi" href="#usuarios"><div class="eyebrow">Cuentas esperando acceso</div><div class="v">${S.perfiles.filter(p => !p.activo).length}</div></a><a class="kpi" href="#proyectos"><div class="eyebrow">Proyectos abiertos</div><div class="v">${proyectos().filter(c => !cerrado(c)).length}</div></a></div>` : ''}
-    ${sinTx ? `<div class="panel"><div class="bd row" style="justify-content:space-between"><div><h2>Primer paso: sincroniza con Registro Contable</h2><div class="note">Trae los movimientos de la app para empezar a asignarlos.</div></div><button class="btn pri" data-act="sync">Sincronizar</button></div></div>` : ''}
+    ${sinTx ? `<div class="panel"><div class="bd row" style="justify-content:space-between"><div><h2>Primer paso: registra tu primer movimiento</h2><div class="note">Toca + para registrar un gasto, ingreso o transferencia.</div></div><button class="btn pri" data-act="regNuevo">+ Nuevo registro</button></div></div>` : ''}
     ${visibles.length ? `<div class="cards">${visibles.map(tarjeta).join('')}</div>` : `<div class="panel"><div class="empty"><b>Todavía no tienes controles asignados</b>${a ? 'Crea proyectos o revisa los controles en Ajustes.' : 'Pídele al administrador que te dé acceso.'}</div></div>`}
   </div>`;
 }
@@ -4327,7 +4327,7 @@ function vMovimientos() {
   const meses = [...new Set(all.map(t => t.mes))].sort().reverse();
   const opt = (l, v, todos) => `<option value="">${todos}</option>` + l.map(x => `<option value="${esc(x)}" ${v === x ? 'selected' : ''}>${esc(x)}</option>`).join('');
   return `<div class="stack">
-    <div><div class="eyebrow">Todo lo sincronizado</div><h1>${all.length} movimientos de la app</h1>
+    <div><div class="eyebrow">Todos los movimientos</div><h1>${all.length} movimientos</h1>
       <div class="note">${Object.entries(EST).map(([k, v]) => `${v[0]}: ${cnt[k] || 0}`).join(' · ')}</div></div>
     <div class="panel"><div class="hd filters">
       <input type="search" id="fq" placeholder="Buscar" value="${esc(f.q)}" aria-label="Buscar">
@@ -4343,7 +4343,7 @@ function vMovimientos() {
         return `<tr data-tx="${esc(t.id)}">${txCells(t)}<td>${m ? `<span class="chip app"><span class="dot ${colorClass(c)}"></span>${esc(c ? (c.corto || c.nombre) : m.control)} · ${m.mes === 'general' ? 'proyecto' : mesLargo(m.mes)}${pp.length > 1 ? ` · +${pp.length - 1} ${pp.length === 2 ? 'parte' : 'partes'}` : ''}</span>` : `<span class="chip ${EST[e][1]}">${EST[e][0]}${pp.length ? ' · repartido en parte' : ''}</span>`}${e === 'noaplica' ? `<div class="note">${esc(S.ign.get(t.id).motivo || '')}</div>` : ''}</td>
         <td style="white-space:nowrap">${m ? `<a class="btn sm ghost" href="${c ? hrefC(c) : '#'}" data-act="irMes" data-c="${esc(m.control)}" data-m="${esc(m.mes)}">Ver</a>` : e === 'noaplica' ? `<button class="btn sm" data-act="restaurar" data-id="${esc(t.id)}">Devolver a la bandeja</button>` : (e === 'pendiente' ? '<a class="btn sm ghost" href="#bandeja">Ir a la bandeja</a>' : `<button class="btn sm" data-act="asignarOtro" data-id="${esc(t.id)}">Asignar…</button>`)}</td></tr>`; }).join('')}
     </tbody></table></div>${total > lista.length ? `<div class="bd"><button class="btn" data-act="mas">Mostrar más (${total - lista.length} restantes)</button></div>` : ''}`
-    : '<div class="empty"><b>Sin resultados</b>Cambia los filtros o sincroniza.</div>'}</div></div>`;
+    : '<div class="empty"><b>Sin resultados</b>Cambia los filtros.</div>'}</div></div>`;
 }
 
 /* ================= vista: usuarios (admin) ================= */
@@ -4422,7 +4422,7 @@ async function unificarNombre(de, a) {
 // vAjustes: VISTA AJUSTES (admin): fecha de inicio, controles, reglas, monedas, nombres.
 function vAjustes() {
   return `<div class="stack">
-    <div><div class="eyebrow">Ajustes</div><h1>Controles y sincronización</h1></div>
+    <div><div class="eyebrow">Ajustes</div><h1>Controles y preferencias</h1></div>
     <div class="panel"><div class="hd"><h2>General</h2></div><div class="bd form-grid">
       <label>Mostrar en la bandeja movimientos desde<input type="date" id="cfgInicio" value="${esc(S.aj.inicio || '')}"></label>
       <div class="note" style="align-self:end">Lo anterior a esa fecha no aparece como pendiente.</div></div></div>
@@ -4440,10 +4440,7 @@ function vAjustes() {
     </div></div>`).join('')}
     <div class="panel"><div class="hd"><h2>Nuevo control mensual</h2><span class="note">Para un proyecto usa la pestaña Proyectos.</span></div><div class="bd row">
       <input class="in" id="nuevoNombre" placeholder="Ej.: Gastos Casa Playa" style="max-width:280px"><button class="btn" data-act="nuevoCtrl">Crear</button></div></div>
-    <div class="panel"><div class="hd"><h2>Sincronización</h2><span class="chip ${HELPER !== null ? 'app' : ''}">${HELPER !== null ? 'Servidor local activo' : 'Con favorito'}</span></div><div class="bd stack">
-      ${HELPER !== null ? '<p class="small" style="margin:0">El servidor local de tu Mac lee el portal directamente: solo pega la dirección del iPhone y presiona Sincronizar.</p>' : '<p class="small" style="margin:0">Sin el servidor local, la sincronización usa el favorito. Con el servidor local (ver README) basta con pegar la dirección.</p>'}
-      <details ${HELPER !== null ? '' : 'open'}><summary class="small muted">Favorito para sincronizar sin servidor</summary><div class="stack" style="margin-top:10px">${vBookmarklet()}</div></details></div></div>
-    <div class="panel"><div class="hd"><h2>Respaldo</h2></div><div class="bd row"><button class="btn" data-act="respaldo">Descargar respaldo (.json)</button><span class="note">Incluye controles, movimientos asignados, accesos y lo sincronizado. Supabase además guarda copias diarias en planes de pago.</span></div></div>
+    <div class="panel"><div class="hd"><h2>Respaldo</h2></div><div class="bd row"><button class="btn" data-act="respaldo">Descargar respaldo (.json)</button><span class="note">Incluye controles, movimientos asignados, accesos y los registros. Supabase además guarda copias diarias en planes de pago.</span></div></div>
   </div>`;
 }
 
@@ -5907,7 +5904,7 @@ const CTA_DEUDA = new Set(['credito', 'prestamo']);
 const CTA_TIPOS_APP = [['efectivo', 'Dinero en efectivo', 'efectivo'], ['banco', 'Banco', 'banco'], ['banco_alt', 'Banco - Alternativa', 'banco'], ['debito', 'Tarjetas de débito', 'debito'],
   ['tc_amex', 'TC BAC AMEX', 'credito'], ['tc_visa', 'TC BAC VISA', 'credito'], ['tc', 'Tarjetas de crédito', 'credito'], ['activos', '5. Activos', 'ahorro'], ['pago_e', 'Pago electrónico', 'otros'],
   ['inversion', 'Inversion', 'ahorro'], ['linea', 'Linea de crédito', 'prestamo'], ['prestamo', 'Préstamo', 'prestamo'], ['seguro', 'Seguro', 'otros'], ['otros', 'Otros', 'otros']];
-const CTA_TABS = [['res', 'Resumen'], ['gen', 'General'], ['ban', 'Efectivo y bancos'], ['tc', 'Tarjetas de crédito'], ['aho', 'Ahorro e inversión'], ['pre', 'Préstamos'], ['reg', 'Registros web'], ['adm', 'Administración']];
+const CTA_TABS = [['res', 'Resumen'], ['gen', 'General'], ['ban', 'Efectivo y bancos'], ['tc', 'Tarjetas de crédito'], ['aho', 'Ahorro e inversión'], ['pre', 'Préstamos'], ['reg', 'Registros'], ['adm', 'Administración']];
 const CTA_TAB_CLASES = {ban: ['efectivo', 'banco', 'debito', 'otros'], aho: ['ahorro']};
 /* ===================== Fase 3: registro directo en la plataforma =====================
    Tabla registros (fase3.sql). El administrador registra en firme (estado "oficial"); los demás usuarios registran
@@ -6298,7 +6295,7 @@ function vCtaRegistros() {
   const DS = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb']; let ant = null;
   const filas = ver === 'dup' ? dupHtml : l.map(r => { let h = ''; if (r.fecha !== ant) { ant = r.fecha; const dt = new Date(r.fecha + 'T12:00'); h = `<div class="rc-dia"><b>${r.fecha.slice(8, 10)}</b><span class="rc-wd ${dt.getDay() === 0 ? 'dom' : dt.getDay() === 6 ? 'sab' : ''}">${DS[dt.getDay()]}</span><span class="rc-my">${r.fecha.slice(5, 7)}/${r.fecha.slice(0, 4)}</span><span></span><span></span></div>`; } return h + regFilaHtml(r, false); }).join('');
   return `${dup.length ? `<div class="tj-aviso"><b>${dup.length} ${dup.length === 1 ? 'registro web coincide' : 'registros web coinciden'} con uno de la app</b> (misma cuenta, fecha y monto). Si es el mismo, vincúlalo para que no cuente dos veces. <button class="btn sm" data-act="regVer" data-v="dup">Revisar</button></div>` : ''}
-    <div class="row cta-adbar"><div class="tj-tabs rg-vtabs">${bt('oficial', 'Oficiales', cnt('oficial'))}${bt('pendiente', 'Por aprobar', cnt('pendiente'))}${bt('dup', 'Posibles duplicados', dup.length)}${bt('vinculado', 'Vinculados', cnt('vinculado'))}${bt('rechazado', 'Rechazados', cnt('rechazado'))}${bt('eliminado', 'Eliminados', cnt('eliminado') + (S._appElim || []).length)}</div>
+    <div class="row cta-adbar"><div class="tj-tabs rg-vtabs">${bt('oficial', 'Oficiales', cnt('oficial'))}${bt('pendiente', 'Por aprobar', cnt('pendiente'))}${dup.length || ver === 'dup' ? bt('dup', 'Posibles duplicados', dup.length) : ''}${cnt('vinculado') || ver === 'vinculado' ? bt('vinculado', 'Vinculados', cnt('vinculado')) : ''}${bt('rechazado', 'Rechazados', cnt('rechazado'))}${bt('eliminado', 'Eliminados', cnt('eliminado') + (S._appElim || []).length)}</div>
       <button class="btn sm pri" data-act="regNuevo">+ Nuevo registro</button></div>
     <div class="panel"><div class="ct-bar"><input type="search" class="in" id="regQ" placeholder="Buscar registros web" value="${esc(S.regQ || '')}"></div>
       <div class="rc-lst">${filas || (ver === 'eliminado' && (S._appElim || []).length ? '' : '<div class="note" style="padding:14px">Nada en esta lista.</div>')}${ver === 'eliminado' ? appElimHtml() : ''}</div>
@@ -7792,8 +7789,12 @@ async function guardarAjusteSigno(id, v) { const m = Object.assign({}, (S.aj && 
   try { await guardarAjuste('ajusteSigno', m); derive(); render(); toast(+v > 0 ? 'El ajuste ahora suma' : 'El ajuste ahora resta'); } catch (e) {} }
 /* --- Administración --- */
 function vCtaAdm() {
+  // Corte, Traslados, Ajustes y Dólares ≈ servían para conciliar con Registro Contable. Con todo en la web ya no aplican:
+  // Traslados y Ajustes solo reaparecen si algo quedara por revisar.
+  const extra = [ctaTrasProblemas().length ? ['tras', 'Traslados'] : null, ctaAjustes().some(t => ajusteOrigen(t)[0] === 'codigo') ? ['ajus', 'Ajustes'] : null].filter(Boolean);
+  if (!['cuentas', 'tipos', 'cats', ...extra.map(x => x[0])].includes(S.ctaAdm || 'cuentas')) S.ctaAdm = 'cuentas';
   const k = S.ctaAdm || 'cuentas';
-  const seg = `<div class="tj-tabs cta-atabs" role="tablist">${[['cuentas', 'Cuentas'], ['tipos', 'Tipos'], ['tras', 'Traslados'], ['ajus', 'Ajustes'], ['usd', 'Dólares ≈'], ['cats', 'Categorías'], ['corte', corteApp() ? 'Corte ✓' : 'Corte']].map(([v, l]) => { const nP = v === 'tras' ? ctaTrasProblemas().length : v === 'ajus' ? ctaAjustes().filter(t => ajusteOrigen(t)[0] === 'codigo').length : v === 'usd' ? D.txs.filter(t => !t.borradoApp && usdEstimado(t)).length : 0; return `<button class="tj-tab ${k === v ? 'on' : ''}" role="tab" aria-selected="${k === v}" data-act="ctaAdm" data-v="${v}">${l}${nP ? ` <span class="count warn-bg">${nP}</span>` : ''}</button>`; }).join('')}</div>`;
+  const seg = `<div class="tj-tabs cta-atabs" role="tablist">${[['cuentas', 'Cuentas'], ['tipos', 'Tipos'], ['cats', 'Categorías'], ...extra].map(([v, l]) => { const nP = v === 'tras' ? ctaTrasProblemas().length : v === 'ajus' ? ctaAjustes().filter(t => ajusteOrigen(t)[0] === 'codigo').length : v === 'usd' ? D.txs.filter(t => !t.borradoApp && usdEstimado(t)).length : 0; return `<button class="tj-tab ${k === v ? 'on' : ''}" role="tab" aria-selected="${k === v}" data-act="ctaAdm" data-v="${v}">${l}${nP ? ` <span class="count warn-bg">${nP}</span>` : ''}</button>`; }).join('')}</div>`;
   return seg + (k === 'tipos' ? vCtaTipos() : k === 'cats' ? vCtaCats() : k === 'tras' ? vCtaTras() : k === 'ajus' ? vCtaAjustes() : k === 'usd' ? vCtaUsd() : k === 'corte' ? vCtaCorte() : vCtaAdmCuentas());
 }
 function vCtaAdmCuentas() {
