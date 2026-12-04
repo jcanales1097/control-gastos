@@ -5552,7 +5552,7 @@ function vTarjetas() {
     { const deb = sL > 0.004 || sU > 0.004; const venc = deb && ult.venc; const pv = ult;
       const fp = venc ? null : ult && !ult.pagado ? ult.vHasta : null;
       const est = deb && ult ? ult.est : ['Al día', 'ok']; const mon = (l, u) => `<b class="num">${L(l)}</b>${u ? `<span class="num tjc-u">${tjU(u)}</span>` : ''}`;
-      filMT.push(`<div class="tjc" data-act="tjSel" data-id="${t.id}" role="button" tabindex="0"><div class="tjc-h"><span class="tj-plastic" aria-hidden="true"></span><div class="tjc-n"><b>${esc(t.banco || '')} · ${esc(t.nombre || '')}</b><span class="cat">•••• ${esc(t.ultimos4 || '')} · corte ${t.dia_corte} · pago ${t.dia_pago}${vivo ? '' : ' · cerrada'}</span></div><span class="chip ${est[1]}">${est[0]}</span><span class="pr-ir" aria-hidden="true">›</span></div>
+      filMT.push(`<div class="tjc" data-act="tjSel" data-id="${t.id}" role="button" tabindex="0"><div class="tjc-h"><span class="tj-plastic" aria-hidden="true"></span><div class="tjc-n"><b>${esc(t.banco || '')} · ${esc(t.nombre || '')}</b><span class="cat">•••• ${esc(t.ultimos4 || '')} · corte ${t.dia_corte} · pago ${t.dia_pago}${vivo ? '' : ' · cerrada'}</span></div>${vivo ? plAviso(tjVers(t)) : ''}<span class="chip ${est[1]}">${est[0]}</span><span class="pr-ir" aria-hidden="true">›</span></div>
         <div class="tjc-g"><div class="tjc-b ${deb ? (venc ? 'bad' : 'warn') : 'ok'}"><span class="tjc-l">Por pagar${fp ? ` · antes del ${fFecha(fp).slice(0, 5)}` : ''}</span>${deb ? mon(stL, stU) + ((ult.abL > 0.004 || ult.abU > 0.004) ? `<span class="tjc-s">abonado ${L(ult.abL)}${ult.abU ? ' + ' + tjU(ult.abU) : ''} · falta <b class="num">${L(sL)}${sU ? ' + ' + tjU(sU) : ''}</b></span>` : '') : '<b>Al día</b>'}${deb ? `<span class="tjc-s ${venc ? 'neg' : ''}">${venc ? 'venció el ' + fFecha(pv.vHasta).slice(0, 5) + ' · ' : ''}saldo al corte ${tjNom(ult.corte)}</span>` : ''}</div>
           <div class="tjc-b act"><span class="tjc-l">Corte en curso</span>${act ? mon(act.gL, act.gU) : '<b>—</b>'}<span class="tjc-s">${act ? `${fFecha(act.desde).slice(0, 5)} – ${fFecha(act.corte).slice(0, 5)} · ${act.g.length} ${act.g.length === 1 ? 'cargo' : 'cargos'}` : ''}</span></div></div>
         ${uso != null ? `<div class="tjc-uso"><span class="cr-bar"><i style="width:${Math.min(100, uso)}%;${uso > 80 ? 'background:var(--bad)' : ''}"></i></span><span class="num">uso ${uso} %</span>${(() => { const ds = tjUso(t).disp; return ds != null && tasa ? `<span class="num tjc-disp ${ds < 0 ? 'neg' : ''}" title="Disponible del límite (menos financiamientos pendientes) a tasa del día">disp. ≈ ${L(crR2(ds * tasa))}</span>` : ''; })()}</div>` : ''}</div>`); }
@@ -5688,16 +5688,8 @@ function vTjFicha(t) {
     </div>`;
 }
 // tjPlResumen: los plásticos que ha tenido la tarjeta (renovaciones), con su vigencia y lo que se registró con cada uno.
-function tjPlResumen(t) {
-  const vs = tjVers(t); if (vs.length < 2) return '';
-  const filas = ['L', 'USD'].flatMap(m => tjDatos(t, m).filas.map(f => ({f, m})));
-  const li = [...vs].reverse().map(v => { const en = filas.filter(({f}) => tjVerEn(t, f.t.fecha) === v); const cg = en.filter(({f}) => f.lado === 'r');
-    const L_ = crR2(-cg.filter(z => z.m === 'L').reduce((a, z) => a + z.f.v, 0)), U_ = crR2(-cg.filter(z => z.m === 'USD').reduce((a, z) => a + z.f.v, 0));
-    return `<div class="pl-v ${v.hasta ? '' : 'on'}"><span class="tj-plastic sm ${v.hasta ? 'viejo' : ''}" aria-hidden="true"></span><div style="min-width:0"><b>•••• ${esc(v.u4)}</b> ${v.hasta ? '<span class="chip">anterior</span>' : '<span class="chip ok">vigente</span>'}
-      <div class="note">${v.desde ? fFecha(v.desde) : 'desde el inicio'} – ${v.hasta ? fFecha(v.hasta) : 'hoy'}${v.vence ? ' · vence ' + esc(v.vence) : ''}${v.motivo ? ' · ' + esc(PL_MOT[v.motivo] || v.motivo) : ''}</div>
-      <div class="note">${en.length} ${en.length === 1 ? 'registro' : 'registros'} · cargos ${[L_ ? L(L_) : '', U_ ? '$ ' + U_.toLocaleString('en-US', {minimumFractionDigits: 2}) : ''].filter(Boolean).join(' + ') || '—'}</div></div></div>`; }).join('');
-  return `<div class="bd pl-lst"><span class="eyebrow">Plásticos de esta tarjeta</span>${li}</div>`;
-}
+function tjPlResumen(t) { const vs = tjVers(t); if (vs.length < 2 && !vs[0].vence) return '';
+  return plResumenHtml(vs, ['L', 'USD'].flatMap(m => tjDatos(t, m).filas.map(f => ({f, m})))); }
 // tjCtasBanco: las cuentas que tienes en el mismo banco de la tarjeta, con su saldo (de dónde puedes pagarla).
 function tjCtasBanco(t) {
   const k = bancoK(t.banco); if (!k) return '';
@@ -5822,7 +5814,7 @@ async function tjRegPeriodo(t, p) {
 const tjPerActual = () => { const P = S.tjPer; if (!P) return {}; const t = tjById(P.t); const p = t && tjPeriodos(t).find(x => x.corte === P.c); return {t, p}; };
 /* --- formulario de tarjeta --- */
 function abrirTjForm(id) {
-  S.tfRenov = false;
+  S.plRenov = false;
   const t = id ? tjById(id) : null; const extDe = !t && S.tjExtDe ? tjById(S.tjExtDe) : null; S.tjExtDe = null; const v = (k, d = '') => esc(t && t[k] != null ? String(t[k]) : extDe && ['banco', 'nombre', 'dia_corte', 'dia_pago', 'limite_usd', 'desde'].includes(k) && extDe[k] != null ? String(extDe[k]) : d);
   const titId = t ? t.titular || '' : extDe ? extDe.id : '';
   const usadas = new Map(); (S.tj || []).forEach(x => { if (x.id !== id) (x.cuentas || []).forEach(c => usadas.set(tjCta(c), x.banco + ' ' + x.nombre)); });
@@ -5863,31 +5855,7 @@ function tjCtasForm(t, titId) {
     <div class="note" id="tfCtasPrev">Se crean sus cuentas automáticamente con el banco, el nombre y los últimos 4 dígitos.</div></div>`;
 }
 const tjCtaNombre = (row, mon) => `${row.banco} ${row.nombre}${row.ultimos4 ? ' ' + row.ultimos4 : ''} ${mon === 'USD' ? '$' : 'L'}`.replace(/\s+/g, ' ').trim();
-function tjPlForm(t) {
-  const vs = tjVers(t); const col = tjPlCol();
-  const hist = vs.length > 1 ? [...vs].reverse().map((v, i) => `<div class="pl-h"><b>•••• ${esc(v.u4)}</b> <span class="note">${v.desde ? fFecha(v.desde) : 'inicio'} – ${v.hasta ? fFecha(v.hasta) : 'hoy'}${v.vence ? ' · vence ' + esc(v.vence) : ''}${v.motivo ? ' · ' + esc(PL_MOT[v.motivo] || v.motivo) : ''}</span>${i === 0 ? ' <button type="button" class="btn sm ghost" data-act="tjPlDeshacer" title="Volver al plástico anterior: quita esta renovación">Deshacer renovación</button>' : ''}</div>`).join('') : '';
-  return `<div class="pl-form"><div class="row" style="justify-content:space-between;gap:8px;flex-wrap:wrap"><span class="eyebrow">Plástico · renovaciones</span>
-      ${col ? `<button type="button" class="btn sm" data-act="tjPlRenovar" aria-expanded="${!!S.tfRenov}">↻ Renovar plástico</button>` : ''}</div>
-    ${col ? '' : '<div class="note neg">Para guardar las renovaciones corre primero en Supabase <b>plasticos.sql</b>.</div>'}
-    ${hist ? `<div class="pl-hist">${hist}</div>` : `<div class="note">Plástico vigente: •••• ${esc(t.ultimos4 || '—')}. Cuando el banco te lo cambie, usa <b>Renovar plástico</b>: el anterior queda guardado con sus registros.</div>`}
-    <div class="form pl-nuevo" ${S.tfRenov ? '' : 'hidden'}>
-      <label>Nuevos últimos 4 dígitos<input id="tfPlU4" inputmode="numeric" maxlength="4" placeholder="Ej.: 9123"></label>
-      <label>Activo desde<input id="tfPlDesde" type="date" value="${hoy()}"></label>
-      <label>Vence (MM/AA)<input id="tfPlVence" maxlength="5" placeholder="12/30"></label>
-      <label>Motivo<select id="tfPlMot">${Object.entries(PL_MOT).map(([k, l]) => `<option value="${k}">${l}</option>`).join('')}</select></label>
-      <div class="note" style="grid-column:1/-1">Los registros no se mueven: los anteriores a la fecha quedan con el plástico •••• ${esc(t.ultimos4 || '')} y los nuevos con el nuevo.</div>
-    </div></div>`;
-}
-// tjPlAplicar: arma la nueva lista de plásticos si se llenó la renovación (o null si no hay cambio).
-function tjPlAplicar(t, row) {
-  if (!S.tfRenov || !$('#tfPlU4')) return null; const u4 = $('#tfPlU4').value.replace(/\D/g, ''); if (!u4) return null;
-  if (u4.length !== 4) throw new Error('Los nuevos últimos 4 dígitos deben ser 4 números.');
-  const desde = $('#tfPlDesde').value || hoy(); const vs = tjVers(t).map(v => Object.assign({}, v)); delete vs[vs.length - 1].implicita;
-  const act = vs[vs.length - 1]; if (act.desde && desde <= act.desde) throw new Error('La fecha del nuevo plástico debe ser posterior al ' + fFecha(act.desde) + '.');
-  if (u4 === act.u4) throw new Error('Esos son los mismos dígitos del plástico vigente.');
-  act.u4 = act.u4 || row.ultimos4 || t.ultimos4 || ''; act.hasta = diaAntes(desde);
-  vs.push({u4, desde, hasta: null, vence: $('#tfPlVence').value.trim(), motivo: $('#tfPlMot').value}); row.ultimos4 = u4; return vs;
-}
+const tjPlForm = t => plFormHtml(tjVers(t), tjPlCol(), 'plasticos.sql', 'tj', t.id);
 async function guardarTj() {
   const F = $('#tjF'); const id = F.dataset.id; const n = s => parseFloat(String($(s).value).replace(/[^0-9.]/g, ''));
   const row = {banco: $('#tfBanco').value.trim(), nombre: $('#tfNombre').value.trim(), ultimos4: $('#tfU4').value.trim() || null, limite_usd: n('#tfLim') || null,
@@ -5903,8 +5871,9 @@ async function guardarTj() {
       const ya = nuevasCtas.find(c => ctaNombres().some(o => o.toUpperCase() === c.n.toUpperCase())); if (ya) return toast(`Ya existe una cuenta llamada “${ya.n}”: cambia el nombre o los últimos 4 dígitos.`);
       if (!ctaTipoTC()) return toast('Crea primero un tipo de cuenta de clase "Tarjeta de crédito" en Cuentas → Administración.');
       row.cuentas = nuevasCtas.map(c => c.n); } }
-  if (id && tjPlCol()) { try { const pv = tjPlAplicar(tjById(id), row); if (pv) row.plasticos = pv; } catch (e) { return toast(e.message); } }
-  S.tfRenov = false;
+  if (id && tjPlCol()) { try { const t0 = tjById(id); const vs0 = tjVers(t0); if (vs0[0].implicita && row.ultimos4) vs0[0].u4 = row.ultimos4;
+      const pv = plAplicar(vs0); if (pv) { row.plasticos = pv; row.ultimos4 = pv[pv.length - 1].u4; } } catch (e) { return toast(e.message); } }
+  S.plRenov = false;
   try {
     if (id) { const d = await q(sb.from('tarjetas').update(row).eq('id', id).select(), 'Tarjeta actualizada'); Object.assign(tjById(id), d && d[0] ? d[0] : row); }
     else { for (const c of nuevasCtas) await ctaGuardar(c.n, {tipo: ctaTipoTC().id, moneda: c.m, banco: row.banco, dia_corte: row.dia_corte, dia_pago: row.dia_pago, estado: 'activa', origen: 'web', validada: true});
@@ -6642,13 +6611,66 @@ const tjNomC = t => t ? `${t.banco || ''} ${t.nombre || ''}${t.ultimos4 ? ' ··
 /* Renovación de plásticos: cada tarjeta (titular o extensión) guarda en "plasticos" sus versiones {u4, desde, hasta, vence, motivo}.
    La vigente es la que no tiene "hasta" (y coincide con ultimos4). Los registros no se mueven: cada uno pertenece al plástico
    vigente en su fecha, así que el historial queda completo y separado por plástico. */
-const tjPlCol = () => (S.tj || []).some(t => t && 'plasticos' in t);
-function tjVers(t) { const l = Array.isArray(t && t.plasticos) ? t.plasticos.filter(x => x && x.u4) : [];
-  if (!l.length) return [{u4: t && t.ultimos4 || '', desde: t && t.desde || '', hasta: null, vence: '', motivo: '', implicita: true}];
-  return [...l].sort((a, b) => String(a.desde || '').localeCompare(String(b.desde || ''))); }
-const tjVerEn = (t, fecha) => { const l = tjVers(t); return l.find(v => (!v.desde || fecha >= v.desde) && (!v.hasta || fecha <= v.hasta)) || (fecha < (l[0].desde || '') ? l[0] : l[l.length - 1]); };
-const diaAntes = f => { const d = new Date(f + 'T12:00:00'); d.setDate(d.getDate() - 1); return d.toISOString().slice(0, 10); };
+/* Plásticos (renovaciones) de tarjetas de crédito (tabla tarjetas) y de débito (tabla cuentas): lista "plasticos" de versiones
+   {u4, desde, hasta, vence, motivo}; la vigente no tiene "hasta". Los registros no se mueven: cada uno es del plástico vigente en su fecha. */
 const PL_MOT = {venc: 'Renovación por vencimiento', robo: 'Reposición por robo o extravío', dano: 'Reposición por daño', prod: 'Cambio de producto'};
+const tjPlCol = () => (S.tj || []).some(t => t && 'plasticos' in t);
+const ctaPlCol = () => { const l = [...(S.cta ? S.cta.values() : [])]; return l.some(r => r && 'plasticos' in r); };
+const plU4Nombre = n => { const m = String(n || '').match(/(\d{4})\D*$/); return m ? m[1] : ''; };
+function plVers(o, u4, desde) { const l = Array.isArray(o && o.plasticos) ? o.plasticos.filter(x => x && x.u4) : [];
+  if (!l.length) return [{u4: u4 || '', desde: desde || '', hasta: null, vence: '', motivo: '', implicita: true}];
+  return [...l].sort((a, b) => String(a.desde || '').localeCompare(String(b.desde || ''))); }
+const plVerEn = (l, fecha) => l.find(v => (!v.desde || fecha >= v.desde) && (!v.hasta || fecha <= v.hasta)) || (fecha < (l[0].desde || '') ? l[0] : l[l.length - 1]);
+const tjVers = t => plVers(t, t && t.ultimos4, t && t.desde);
+const tjVerEn = (t, fecha) => plVerEn(tjVers(t), fecha);
+const ctaVers = n => plVers(ctaCfg(n), plU4Nombre(n), '');
+const diaAntes = f => { const d = new Date(f + 'T12:00:00'); d.setDate(d.getDate() - 1); return d.toISOString().slice(0, 10); };
+// plVence: fecha y días que faltan para el vencimiento "MM/AA" (último día de ese mes).
+function plVence(v) { const m = String(v && v.vence || '').match(/^(\d{1,2})\s*\/\s*(\d{2}|\d{4})$/); if (!m) return null; const mm = +m[1]; if (mm < 1 || mm > 12) return null;
+  const y = m[2].length === 2 ? 2000 + +m[2] : +m[2]; const f = new Date(y, mm, 0, 12); const dias = Math.round((f - new Date(hoy() + 'T12:00:00')) / 864e5); return {f, dias}; }
+// plAviso: chip si el plástico vigente ya venció o vence en menos de 45 días.
+function plAviso(vs) { const v = vs[vs.length - 1]; const x = plVence(v); if (!x || x.dias > 45) return '';
+  return x.dias < 0 ? `<span class="chip bad" title="Venció ${esc(v.vence)}: renuévalo en ✎ Editar">plástico vencido</span>` : `<span class="chip warn" title="Vence ${esc(v.vence)}">vence en ${x.dias} d</span>`; }
+// plFormHtml: sección "Plástico · renovaciones" del formulario (tarjeta o cuenta de débito). k: 'tj' | 'cta'; id: id de la tarjeta o nombre de la cuenta.
+function plFormHtml(vs, col, sql, k, id) {
+  const act = vs[vs.length - 1];
+  const hist = vs.length > 1 ? [...vs].reverse().map((v, i) => `<div class="pl-h"><b>•••• ${esc(v.u4)}</b> <span class="note">${v.desde ? fFecha(v.desde) : 'inicio'} – ${v.hasta ? fFecha(v.hasta) : 'hoy'}${v.vence ? ' · vence ' + esc(v.vence) : ''}${v.motivo ? ' · ' + esc(PL_MOT[v.motivo] || v.motivo) : ''}</span>${i === 0 ? ` <button type="button" class="btn sm ghost" data-act="plDeshacer" data-k="${k}" data-id="${esc(id)}" title="Volver al plástico anterior: quita esta renovación">Deshacer renovación</button>` : ''}</div>`).join('') : '';
+  return `<div class="pl-form"><div class="row" style="justify-content:space-between;gap:8px;flex-wrap:wrap"><span class="eyebrow">Plástico · renovaciones</span>
+      ${col ? `<button type="button" class="btn sm" data-act="plRenovar" aria-expanded="${!!S.plRenov}">↻ Renovar plástico</button>` : ''}</div>
+    ${col ? '' : `<div class="note neg">Para guardar los plásticos corre primero en Supabase <b>${sql}</b>.</div>`}
+    ${hist ? `<div class="pl-hist">${hist}</div>` : ''}
+    <div class="form pl-act"><label>Plástico vigente<input value="•••• ${esc(act.u4 || '—')}" disabled></label>
+      <label>Vence (MM/AA)<input id="plVenceAct" maxlength="5" placeholder="12/28" value="${esc(act.vence || '')}" ${col ? '' : 'disabled'}></label>
+      <div class="note" style="grid-column:1/-1">${hist ? '' : 'Cuando el banco te lo cambie, usa <b>Renovar plástico</b>: el anterior queda guardado con sus registros. '}Con el vencimiento, la app te avisa 45 días antes.</div></div>
+    <div class="form pl-nuevo" ${S.plRenov ? '' : 'hidden'}>
+      <label>Nuevos últimos 4 dígitos<input id="plU4" inputmode="numeric" maxlength="4" placeholder="Ej.: 9123"></label>
+      <label>Activo desde<input id="plDesde" type="date" value="${hoy()}"></label>
+      <label>Vence (MM/AA)<input id="plVence" maxlength="5" placeholder="12/30"></label>
+      <label>Motivo<select id="plMot">${Object.entries(PL_MOT).map(([c, l]) => `<option value="${c}">${l}</option>`).join('')}</select></label>
+      <div class="note" style="grid-column:1/-1">Los registros no se mueven: los anteriores a la fecha quedan con el plástico •••• ${esc(act.u4 || '')} y los nuevos con el nuevo${k === 'cta' ? '; la cuenta y su nombre no cambian' : ''}.</div>
+    </div></div>`;
+}
+// plAplicar: nueva lista de plásticos según el formulario (renovación y/o vencimiento del vigente), o null si no cambió nada.
+function plAplicar(vs0) {
+  if (!$('#plVenceAct')) return null; const vs = vs0.map(v => Object.assign({}, v)); const act = vs[vs.length - 1]; let cambio = false;
+  const vAct = $('#plVenceAct').value.trim(); if (vAct && !plVence({vence: vAct})) throw new Error('Escribe el vencimiento como MM/AA (ej.: 12/28).');
+  if (vAct !== (act.vence || '')) { act.vence = vAct; cambio = true; }
+  const u4 = S.plRenov && $('#plU4') ? $('#plU4').value.replace(/\D/g, '') : '';
+  if (u4) { if (u4.length !== 4) throw new Error('Los nuevos últimos 4 dígitos deben ser 4 números.');
+    const desde = $('#plDesde').value || hoy(); if (act.desde && desde <= act.desde) throw new Error('La fecha del nuevo plástico debe ser posterior al ' + fFecha(act.desde) + '.');
+    if (u4 === act.u4) throw new Error('Esos son los mismos dígitos del plástico vigente.');
+    const vn = $('#plVence').value.trim(); if (vn && !plVence({vence: vn})) throw new Error('Escribe el vencimiento del nuevo plástico como MM/AA.');
+    act.hasta = diaAntes(desde); vs.push({u4, desde, hasta: null, vence: vn, motivo: $('#plMot').value}); cambio = true; }
+  if (!cambio) return null; vs.forEach(v => delete v.implicita); return vs;
+}
+// plResumenHtml: los plásticos con su vigencia y lo que se registró con cada uno (filas: [{f, m}] con f.lado / f.v / f.t.fecha).
+function plResumenHtml(vs, filas) {
+  return `<div class="bd pl-lst"><span class="eyebrow">Plásticos</span>${[...vs].reverse().map(v => { const en = filas.filter(({f}) => plVerEn(vs, f.t.fecha) === v); const cg = en.filter(({f}) => f.lado === 'r');
+    const sL = crR2(-cg.filter(z => z.m !== 'USD').reduce((a, z) => a + z.f.v, 0)), sU = crR2(-cg.filter(z => z.m === 'USD').reduce((a, z) => a + z.f.v, 0));
+    return `<div class="pl-v ${v.hasta ? '' : 'on'}"><span class="tj-plastic sm ${v.hasta ? 'viejo' : ''}" aria-hidden="true"></span><div style="min-width:0"><b>•••• ${esc(v.u4)}</b> ${v.hasta ? '<span class="chip">anterior</span>' : '<span class="chip ok">vigente</span> ' + plAviso(vs)}
+      <div class="note">${v.desde ? fFecha(v.desde) : 'desde el inicio'} – ${v.hasta ? fFecha(v.hasta) : 'hoy'}${v.vence ? ' · vence ' + esc(v.vence) : ''}${v.motivo ? ' · ' + esc(PL_MOT[v.motivo] || v.motivo) : ''}</div>
+      <div class="note">${en.length} ${en.length === 1 ? 'registro' : 'registros'} · ${[sL ? L(sL) : '', sU ? '$ ' + sU.toLocaleString('en-US', {minimumFractionDigits: 2}) : ''].filter(Boolean).join(' + ') || 'sin cargos'}</div></div></div>`; }).join('')}</div>`;
+}
 const tjNomPl = t => t && t.titular ? `Ext. ${t.persona || t.nombre || ''}${t.ultimos4 ? ' ··' + t.ultimos4 : ''}` : 'Titular' + (t && t.persona ? ' · ' + t.persona : '');
 function tjDeCuenta(n) { const c = tjCta(n); if (!c || !S.tj) return null; return S.tj.find(t => (t.cuentas || []).some(x => tjCta(x) === c)) || null; }
 // tjLedger: la cuenta de la app (o creada en la web) donde se registra lo nuevo de ese plástico en esa moneda.
@@ -7350,7 +7372,8 @@ function ctaFilaDeb(i, d, porBanco) {
   const x = ctaDebMes(i, d); const pc = x.gA > 0 ? Math.round((x.g / x.gA - 1) * 100) : null; const ancho = Math.min(100, x.gA > 0 ? x.g / x.gA * 100 : x.g > 0 ? 100 : 0);
   const mesTxt = new Date(x.mes + '-15T12:00:00').toLocaleDateString('es', {month: 'short'}).replace('.', '');
   const ult = x.ult ? `última ${fFecha(x.ult.t.fecha).slice(0, 5)} · ${esc(String(x.ult.t.det || x.ult.t.nota || x.ult.t.cat || '').slice(0, 28))}` : 'sin compras todavía';
-  const sub = [!porBanco && i.banco ? '<span class="cta-bco">' + esc(i.banco) + '</span>' : '', x.n ? `${x.n} ${x.n === 1 ? 'compra' : 'compras'} en ${mesTxt}` : `sin compras en ${mesTxt}`, ult, i.oculta ? '<span class="chip">inhabilitada</span>' : ''].filter(Boolean).join(' · ');
+  const vs = ctaVers(i.n); const vAct = vs[vs.length - 1];
+  const sub = [!porBanco && i.banco ? '<span class="cta-bco">' + esc(i.banco) + '</span>' : '', vs.length > 1 ? `plástico ••••${esc(vAct.u4)}` : '', plAviso(vs), x.n ? `${x.n} ${x.n === 1 ? 'compra' : 'compras'} en ${mesTxt}` : `sin compras en ${mesTxt}`, ult, i.oculta ? '<span class="chip">inhabilitada</span>' : ''].filter(Boolean).join(' · ');
   const tend = pc == null ? '' : `<span class="deb-t ${pc > 0 ? 'neg' : 'pos'}" title="Comparado con todo el mes anterior (${L(x.gA)})">${pc > 0 ? '▲' : '▼'} ${Math.abs(pc)}%</span>`;
   return `<div class="pr-f cta-r cta-deb" data-act="ctaSel" role="button" tabindex="0" data-n="${esc(i.n)}">${ctaClsIco(i.clase)}<div class="pr-i"><b>${esc(i.nom)}</b><div class="cat">${sub}</div>
       <div class="deb-bar" title="Gastado este mes frente al mes anterior"><i style="width:${ancho.toFixed(1)}%"></i></div>
@@ -7496,8 +7519,9 @@ function pintarCtaFicha() {
     if (!qq) { if (mes > mIni) prev = tjMesAdd(mes, -1); if (mes < mFin) next = tjMesAdd(mes, 1); }
     const porDia = new Map(); l.forEach(f => { if (!porDia.has(f.t.fecha)) porDia.set(f.t.fecha, []); porDia.get(f.t.fecha).push(f); });
     const rev = ctaTrasRev();
+    const plVs = i.clase === 'debito' ? ctaVers(n) : null; const plChip = t => plVs && plVs.length > 1 ? (v => `<br><span class="tjm-u4 ${v.hasta ? 'viejo' : ''}" title="${v.hasta ? 'Plástico anterior' : 'Plástico vigente'}">··${esc(v.u4)}</span>`)(plVerEn(plVs, t.fecha)) : '';
     const fila = f => { const t = f.t; const tras = tjEsTras(t);
-      const izq = tras ? 'Transferencia' : `${esc(catG(t.cat))}${t.sub ? '<br>' + esc(subG(t.cat, t.sub)) : ''}`;
+      const izq = (tras ? 'Transferencia' : `${esc(catG(t.cat))}${t.sub ? '<br>' + esc(subG(t.cat, t.sub)) : ''}`) + plChip(t);
       const tit = (t.nota ? notaG(t.cat, t.sub, t.nota) : '') || (tras ? 'Traslado' : subG(t.cat, t.sub) || catG(t.cat) || 'Registro');
       const hx = t.hora || (trasX(t) || [])[2]; const hora = hx ? (((+hx.slice(0, 2) + 11) % 12) + 1) + ':' + hx.slice(3, 5) + (+hx.slice(0, 2) < 12 ? ' a. m. ' : ' p. m. ') : '';
       let lin2 = esc(tjCta(t.cuenta)); if (tras) { const o = (rev.get(t.id) || {}).otra || tjDestino(t) || '¿?'; lin2 = ctaSigno(t) < 0 ? `${esc(tjCta(t.cuenta))} → ${esc(o)}` : `${esc(o)} → ${esc(tjCta(t.cuenta))}`; }
@@ -7527,7 +7551,7 @@ function pintarCtaFicha() {
     ${enSel ? ctaSelBarra() : `<div class="hd"><div class="row" style="gap:10px;margin-right:auto;flex-wrap:nowrap;min-width:0">${ctaClsIco(i.clase)}<div style="min-width:0"><h2 id="ctaT">${esc(i.nom)}</h2><div class="note">${i.tipo ? esc(i.tipo.nombre) : 'Sin tipo'}${i.cfg.alias ? ' · ' + esc(i.n) : ''} · ${i.mon === 'USD' ? 'dólares' : 'lempiras'}${sinSaldo ? '' : ' · saldo hoy <b class="num ' + (d.saldo < -0.004 ? 'neg' : '') + '">' + fmt(d.saldo) + '</b>'}</div></div></div>
       <button class="btn sm ghost ico" data-act="ctaBus" title="Buscar" aria-label="Buscar" aria-pressed="${!!S.ctaBus}">${LUPA}</button>${icoBtn('editar', 'Editar cuenta', 'ctaEditar')}<button class="btn sm ghost ico" data-act="ctaCerrar" title="Cerrar (Esc)" aria-label="Cerrar"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>`}
     <div class="bd rc-bd">
-      ${S.ctaEdit ? ctaForm(i) : ''}${aviso}
+      ${S.ctaEdit ? ctaForm(i) : ''}${aviso}${i.clase === 'debito' && !S.ctaEdit ? (() => { const vs = ctaVers(n); return vs.length > 1 || vs[0].vence ? plResumenHtml(vs, d.filas.map(f => ({f, m: i.mon}))) : ''; })() : ''}
       ${S.ctaBus ? `<input class="in" id="ctaQ" type="search" placeholder="Buscar: palabras, monto (600) o rango (>500, 100-300)" value="${esc(S.ctaQ || '')}" style="max-width:none">` : ''}
       <div class="rc-nav"><button class="btn sm ghost" data-act="${actNav}" data-v="${prev}" ${prev ? '' : 'disabled'} aria-label="Anterior">‹</button><b>${lab}</b><button class="btn sm ghost" data-act="${actNav}" data-v="${next}" ${next ? '' : 'disabled'} aria-label="Siguiente">›</button></div>
       <div class="rc-tabs" role="tablist">${[['d', 'Diario'], ['m', 'Mensual'], ['a', 'Anual']].map(([k, t]) => `<button class="${vista === k && !qq ? 'on' : ''}" role="tab" aria-selected="${vista === k}" data-act="ctaVista" data-v="${k}">${t}</button>`).join('')}</div>
@@ -7553,13 +7577,14 @@ function ctaForm(i) {
       <label>Estado<select class="in" id="ctaFE"><option value="activa" ${i.estado === 'activa' ? 'selected' : ''}>Activa</option><option value="inhabilitada" ${i.estado === 'inhabilitada' ? 'selected' : ''}>Inhabilitada</option></select></label></div>
     <label>Descripción<input class="in" id="ctaFN" value="${esc(i.cfg.nota || '')}"></label>
     ${ctaBancoCol() ? '' : '<div class="note neg">Para guardar el banco de las cuentas corre primero en Supabase <b>bancos.sql</b>.</div>'}
+    <div class="cta-fpl" ${cl === 'debito' ? '' : 'hidden'}>${plFormHtml(ctaVers(i.n), ctaPlCol(), 'plasticos.sql', 'cta', i.n)}</div>
     <div class="note">${i.web ? 'Cuenta creada en la plataforma.' : `Viene de Registro Contable con el nombre <b>${esc(i.n)}</b>; ese nombre no cambia porque así se reconocen sus registros.`} Inhabilitada: no se usa para registros nuevos, pero conserva su saldo y su historial.</div>
     <div class="row" style="gap:8px;justify-content:flex-end;flex-wrap:wrap">${i.elim ? `<button class="btn sm" data-act="ctaRestaurar" data-n="${esc(i.n)}">Restaurar cuenta</button>` : S.ctaConfElim === i.n ? `<button class="btn sm danger" data-act="ctaEliminar" data-n="${esc(i.n)}">¿Eliminar? Sus registros se conservan</button>` : `<button class="btn sm ghost danger" data-act="ctaEliminar" data-n="${esc(i.n)}">Eliminar cuenta</button>`}
       <span style="flex:1"></span><button class="btn sm ghost" data-act="ctaEditar">Cancelar</button><button class="btn sm pri" data-act="ctaGuardarF">Guardar${i.validada ? '' : ' y validar'}</button></div></div></div>`;
 }
 async function ctaGuardar(n, campos, okMsg) {
   const prev = S.cta.get(n) || {nombre: n}; const row = Object.assign({}, prev, campos, {nombre: n, actualizado_el: new Date().toISOString()});
-  ['tipo', 'alias', 'cuenta_pago', 'nota', 'banco'].forEach(k => { if (row[k] === '') row[k] = null; }); if (!ctaBancoCol()) delete row.banco; if ('estado' in campos) row.oculta = campos.estado !== 'activa';
+  ['tipo', 'alias', 'cuenta_pago', 'nota', 'banco'].forEach(k => { if (row[k] === '') row[k] = null; }); if (!ctaBancoCol()) delete row.banco; if (!ctaPlCol()) delete row.plasticos; if ('estado' in campos) row.oculta = campos.estado !== 'activa';
   const d = await q(sb.from('cuentas').upsert(row).select(), okMsg); S.cta.set(n, d && d[0] ? d[0] : row); S._ctaVer = (S._ctaVer || 0) + 1;
 }
 /* --- Traslados: cada traslado debe contar en sus DOS cuentas (sale de una y entra en la otra) ---
@@ -7926,12 +7951,12 @@ document.addEventListener('click', async e => {
   if (act === 'ctaTab') { S.ctaTab = b.dataset.v; const h = S.ctaTab === 'tc' ? '#tarjetas' : S.ctaTab === 'pre' ? '#creditos' : '#cuentas'; if (location.hash !== h) history.replaceState(null, '', h); render(); return window.scrollTo(0, 0); }
   if (act === 'ctaVerOc') { S.ctaVerOc = !S.ctaVerOc; return render(); }
   if (act === 'ctaOrdenar') { S.ctaOrdenar = !S.ctaOrdenar; return render(); }
-  if (act === 'tjPlRenovar') { S.tfRenov = !S.tfRenov; const n = $('.pl-nuevo'); if (n) n.hidden = !S.tfRenov; b.setAttribute('aria-expanded', String(S.tfRenov)); if (S.tfRenov) { const u = $('#tfPlU4'); u && u.focus(); } return; }
-  if (act === 'tjPlDeshacer') { const F = $('#tjF'); const t = F && tjById(F.dataset.id); if (!t) return; const vs = tjVers(t).map(v => Object.assign({}, v)); if (vs.length < 2) return;
-    if (S.confirmPl !== t.id) { S.confirmPl = t.id; b.textContent = '¿Quitar la renovación? Sí'; b.classList.add('danger'); setTimeout(() => { if (S.confirmPl === t.id) S.confirmPl = null; }, 5000); return; }
-    S.confirmPl = null; vs.pop(); const ant = vs[vs.length - 1]; ant.hasta = null; const ch = {plasticos: vs.length > 1 ? vs : [], ultimos4: ant.u4 || t.ultimos4};
-    try { await q(sb.from('tarjetas').update(ch).eq('id', t.id), 'Renovación quitada: vuelve el plástico •••• ' + ch.ultimos4); Object.assign(t, ch); } catch (e) { return; }
-    abrirTjForm(t.id); if (S.tjFicha) pintarTjFicha(true); return; }
+  if (act === 'plRenovar') { S.plRenov = !S.plRenov; const n = $('.pl-nuevo'); if (n) n.hidden = !S.plRenov; b.setAttribute('aria-expanded', String(S.plRenov)); if (S.plRenov) { const u = $('#plU4'); u && u.focus(); } return; }
+  if (act === 'plDeshacer') { const k = b.dataset.k, id = b.dataset.id; const vs = (k === 'tj' ? tjVers(tjById(id)) : ctaVers(id)).map(v => Object.assign({}, v)); if (vs.length < 2) return;
+    if (S.confirmPl !== id) { S.confirmPl = id; b.textContent = '¿Quitar la renovación? Sí'; b.classList.add('danger'); setTimeout(() => { if (S.confirmPl === id) S.confirmPl = null; }, 5000); return; }
+    S.confirmPl = null; vs.pop(); const ant = vs[vs.length - 1]; ant.hasta = null; const msg = 'Renovación quitada: vuelve el plástico •••• ' + ant.u4;
+    try { if (k === 'tj') { const t = tjById(id); const ch = {plasticos: vs, ultimos4: ant.u4 || t.ultimos4}; await q(sb.from('tarjetas').update(ch).eq('id', id), msg); Object.assign(t, ch); abrirTjForm(id); if (S.tjFicha) pintarTjFicha(true); }
+      else { await ctaGuardar(id, {plasticos: vs}, msg); render(); pintarCtaFicha(); } } catch (e) {} return; }
   if (act === 'ctaAgr') { S.ctaAgrV = b.dataset.v; try { localStorage.setItem('cg_ctaAgr', S.ctaAgrV); } catch (e) {} return render(); }
   if (act === 'ctaNuevoReg') { const n = S.ctaFicha; if (!n) return; const m = document.querySelector('.cta-modal'); S.ctaScroll = m ? m.scrollTop : 0; S.regVolverCta = n;
     abrirRegForm(); const F = S.regF; const fe = b.dataset.f; F.cuenta = n; if (fe) { F.fecha = fe; if (fe !== hoy()) F.hora = ''; }
@@ -7944,7 +7969,7 @@ document.addEventListener('click', async e => {
   if (act === 'ctaIr') { S.ctaVista = b.dataset.vista; if (b.dataset.vista === 'd') S.ctaMes = b.dataset.v; else S.ctaAnio = b.dataset.v; return pintarCtaFicha(); }
   if (act === 'ctaBus') { S.ctaBus = !S.ctaBus; if (!S.ctaBus) S.ctaQ = ''; pintarCtaFicha(); const q0 = $('#ctaQ'); if (q0) q0.focus(); return; }
   if (act === 'ctaMes') { if (!b.dataset.v) return; S.ctaMes = b.dataset.v; S.ctaAnio = null; return pintarCtaFicha(); }
-  if (act === 'ctaEditar') { S.ctaEdit = !S.ctaEdit; return pintarCtaFicha(); }
+  if (act === 'ctaEditar') { S.ctaEdit = !S.ctaEdit; S.plRenov = false; return pintarCtaFicha(); }
   if (act === 'ctaIrTras') { $('#modalRoot').innerHTML = ''; ctaCerrarPag(); S.ctaTab = 'adm'; S.ctaAdm = 'tras'; history.replaceState(null, '', '#cuentas'); render(); return window.scrollTo(0, 0); }
   if (act === 'trasVer') { S.trasVer = b.dataset.v; return render(); }
   if (act === 'ajVer') { S.ajVer = b.dataset.v; return render(); }
@@ -7954,6 +7979,7 @@ document.addEventListener('click', async e => {
   if (act === 'ctaGuardarF') { const n = S.ctaFicha; const inc = $('#ctaFI').value; const num = id => { const v = parseFloat(String($(id).value).replace(/[^0-9.\-]/g, '')); return isFinite(v) ? v : null; };
     const vis = id => $(id) && !$(id).closest('label').hidden;
     const bco = $('#ctaFB') && !$('#ctaFB').disabled ? {banco: vis('#ctaFB') ? $('#ctaFB').value.trim() : null} : {};
+    if (ctaPlCol() && $('.cta-fpl') && !$('.cta-fpl').hidden) { try { const pv = plAplicar(ctaVers(n)); if (pv) bco.plasticos = pv; } catch (e) { return toast(e.message); } } S.plRenov = false;
     try { await ctaGuardar(n, {...bco, tipo: $('#ctaFT').value, moneda: $('#ctaFM').value, alias: $('#ctaFA').value.trim(), saldo_inicial: num('#ctaFS'), cuenta_pago: vis('#ctaFP') ? $('#ctaFP').value : null,
         dia_corte: vis('#ctaFC') ? (parseInt($('#ctaFC').value) || null) : null, dia_pago: vis('#ctaFD') ? (parseInt($('#ctaFD').value) || null) : null,
         incluir_total: inc === '' ? null : inc === '1', estado: $('#ctaFE').value, nota: $('#ctaFN').value.trim(), validada: true}, 'Cuenta guardada'); S.ctaEdit = false; render(); pintarCtaFicha(); } catch (er) {} return; }
@@ -7990,7 +8016,7 @@ document.addEventListener('change', async e => {
   const el = e.target;
   if (el.id === 'catPadre') { S.catPadre = el.value; render(); const n = $('#catNuevoNom'); if (n) n.focus(); return; }
   if (el.id === 'ctaFT' || el.id === 'ncT') { const t = ctTipo(el.value); const cl = t ? t.clase : ''; const f = el.closest('.cta-form, .modal');
-    f.querySelectorAll('.cta-fpago').forEach(lb => lb.hidden = !['debito', 'credito'].includes(cl)); f.querySelectorAll('.cta-fcred').forEach(lb => lb.hidden = cl !== 'credito'); f.querySelectorAll('.cta-fbanco').forEach(lb => lb.hidden = cl === 'efectivo'); return; }
+    f.querySelectorAll('.cta-fpago').forEach(lb => lb.hidden = !['debito', 'credito'].includes(cl)); f.querySelectorAll('.cta-fcred').forEach(lb => lb.hidden = cl !== 'credito'); f.querySelectorAll('.cta-fbanco').forEach(lb => lb.hidden = cl === 'efectivo'); f.querySelectorAll('.cta-fpl').forEach(x => x.hidden = cl !== 'debito'); return; }
   const tr = el.closest && el.closest('[data-ctan]');
   if (tr && el.dataset.ctaf) { const n = tr.dataset.ctan; const k = el.dataset.ctaf; let v = el.type === 'checkbox' ? el.checked : el.value;
     if (k === 'incluir_total') v = v === '' ? null : v === '1'; const campos = {[k]: v}; if (k === 'estado') campos.oculta = v !== 'activa';
