@@ -889,7 +889,12 @@ body.cta-abierta{overflow:hidden}
 .cta-cerr .cta-chev{transform:rotate(0)}.cta-cerr .cta-gh{border-bottom:0}
 @media (hover:hover){.cta-gh[data-act]:hover{filter:brightness(.97)}}
 .cta-colbar{justify-content:flex-end;margin-bottom:-6px;gap:8px;flex-wrap:wrap}.cta-agr{display:inline-flex;gap:2px;padding:3px;border-radius:18px;background:var(--glass);border:1px solid var(--glass-line);margin-right:auto}.cta-agr button{border:0;background:transparent;color:var(--muted);font:600 12.5px inherit;font-family:inherit;padding:6px 14px;border-radius:15px;cursor:pointer;transition:background .2s var(--ease-ios),color .2s}.cta-agr button.on{background:var(--panel);color:var(--fg);box-shadow:0 2px 8px rgba(0,0,0,.14)}
-.cta-bco{font-weight:600;color:var(--azul)}#btnSync.girando .hico{animation:girar .8s linear infinite}@keyframes girar{to{transform:rotate(360deg)}}@media (prefers-reduced-motion:reduce){#btnSync.girando .hico{animation:none}}
+.cta-bco{font-weight:600;color:var(--azul)}
+.ser-g{display:grid;gap:10px}.ser-it{border:1px solid var(--line);border-radius:16px;padding:12px 14px;display:grid;gap:8px;background:var(--panel)}.ser-it.pausada{opacity:.8}.ser-it.terminada{opacity:.65}
+.ser-top{display:flex;gap:12px;align-items:flex-start}.ser-m{flex:1;min-width:0}.ser-v{display:flex;flex-direction:column;align-items:flex-end;gap:2px;text-align:right}.ser-px{display:flex;flex-direction:column;align-items:flex-end;font-size:13px}
+.ser-ico{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;font-weight:800;flex:none;background:var(--soft,#E3EDF9);color:var(--azul)}.ser-ico.gasto{color:var(--bad)}.ser-ico.ingreso{color:var(--good)}
+.ser-bar{height:4px;border-radius:2px;background:var(--line);margin-top:6px;max-width:260px;overflow:hidden}.ser-bar i{display:block;height:100%;background:var(--azul)}
+.ser-acc{gap:6px;flex-wrap:wrap}.ser-ed{border-top:1px solid var(--line);padding-top:10px}.ser-lst{display:grid;gap:4px;border-top:1px solid var(--line);padding-top:8px}.ser-lst div{display:grid;grid-template-columns:90px 1fr auto;gap:8px;font-size:13px}#btnSync.girando .hico{animation:girar .8s linear infinite}@keyframes girar{to{transform:rotate(360deg)}}@media (prefers-reduced-motion:reduce){#btnSync.girando .hico{animation:none}}
 .tj-ctas-ro{display:grid;gap:6px}.pl-form{border:1px solid var(--line);border-radius:14px;padding:12px 14px;display:grid;gap:10px}.pl-hist{display:grid;gap:6px}.pl-h{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center}
 .pl-lst{display:grid;gap:8px}.pl-v{display:flex;gap:10px;align-items:flex-start;opacity:.78}.pl-v.on{opacity:1}.pl-v b{font-family:var(--mono,ui-monospace,monospace)}
 .tj-plastic.sm{width:30px;height:20px;flex:none;margin-top:2px}.tj-plastic.viejo{filter:grayscale(1);opacity:.6}
@@ -1790,6 +1795,7 @@ async function cargarTodo() {
     cta: opc(Promise.all([todo('cuenta_tipos', 'orden'), todo('cuentas'), todo('categoria_ajustes')]), null),
     f4b: opc(sb.from('tarjetas').select('titular').limit(1).then(r => !r.error), false),
     fPl: opc(sb.from('registros').select('plastico').limit(1).then(r => !r.error), false),
+    fSer: opc(sb.from('registro_series').select('plantilla').limit(1).then(r => !r.error), false),
     notas: opc(todo('notas_dia', 'fecha'), null), series: opc(todo('registro_series', 'creado_el'), null),
   }); else P.acc = q(sb.from('accesos').select('*').eq('usuario', uid));
   const k = Object.keys(P); const v = await Promise.all(k.map(x => P[x])); const R = Object.fromEntries(k.map((x, i) => [x, v[i]]));
@@ -1802,7 +1808,7 @@ async function cargarTodo() {
     if (R.cred) [S.cred, S.ccuo, S.cenl] = R.cred; else { S.cred = null; S.ccuo = []; S.cenl = []; }
     if (R.tj) [S.tj, S.tjp, S.tjpg] = R.tj; else { S.tj = null; S.tjp = []; S.tjpg = []; }
     if (R.cta) { const [ct, cu, ca] = R.cta; S.ctT = ct; S.cta = new Map(cu.map(x => [x.nombre, x])); S.catAj = new Map(ca.map(x => [x.cat, x])); } else { S.ctT = []; S.cta = null; S.catAj = null; }
-    S.f4b = R.f4b; S.fPl = R.fPl; S.notasDia = R.notas ? new Map(R.notas.map(r => [r.fecha, r])) : null; S.series = R.series;
+    S.f4b = R.f4b; S.fPl = R.fPl; S.fSer = R.fSer; S.notasDia = R.notas ? new Map(R.notas.map(r => [r.fecha, r])) : null; S.series = R.series;
     S._ctaVer = (S._ctaVer || 0) + 1; catMapas();
   } else { S.tx = new Map(); S.ign = new Map(); S.aj = {}; S.perfiles = [S.me]; S.accesos = R.acc; }
   if (R.reg) [S.reg, S.regHist] = R.reg; else { S.reg = null; S.regHist = []; }
@@ -1840,7 +1846,7 @@ async function actualizarAhora() {
   if ($('#syncMeta')) { const ls = ultAct(); $('#syncMeta').textContent = ls ? `Actualizado: ${ls.toLocaleString('es-HN', {dateStyle: 'medium', timeStyle: 'short'})}` : ''; }
   toast('Datos al día'); }
 async function refrescarFondo() { if (_refrescando) return; _refrescando = true; const ind = document.getElementById('cargaFondo'); if (ind) ind.hidden = false;
-  try { await cargarTodo(); S._sinRed = false; derive(); if (!document.querySelector('#modalRoot .modal') && !document.querySelector('input:focus,textarea:focus,select:focus')) render(); offBarra(); try { localStorage.setItem('cg_ultimaRed', new Date().toISOString()); } catch (e) {} setTimeout(offEnviar, 1500); if (esAdmin() && !refrescarFondo._extras) { refrescarFondo._extras = true; detectarServidor(); rellenarDatosApp().catch(() => {}); iniciarHistorial().catch(() => {}); } }
+  try { await cargarTodo(); S._sinRed = false; derive(); setTimeout(() => seriesPostear(), 60); if (!document.querySelector('#modalRoot .modal') && !document.querySelector('input:focus,textarea:focus,select:focus')) render(); offBarra(); try { localStorage.setItem('cg_ultimaRed', new Date().toISOString()); } catch (e) {} setTimeout(offEnviar, 1500); if (esAdmin() && !refrescarFondo._extras) { refrescarFondo._extras = true; detectarServidor(); rellenarDatosApp().catch(() => {}); iniciarHistorial().catch(() => {}); } }
   catch (e) { S._sinRed = true; offBarra(); }
   finally { _refrescando = false; if (ind) ind.hidden = true; } }
 // guardarAjuste: Guarda un ajuste general (tabla ajustes).
@@ -1900,7 +1906,7 @@ async function arrancar() {
   if (arrancando) return; arrancando = true;
   $('#topbar').hidden = false; app().innerHTML = '<div class="loading">Cargando tus datos…</div>';
   S._sinRed = navigator.onLine === false;
-  try { await cargarTodo(); fidRevisar(); derive(); route(); render(); offBarra(); if (!S._sinRed) { try { localStorage.setItem('cg_ultimaRed', new Date().toISOString()); } catch (e) {} setTimeout(offEnviar, 1500); } if (esAdmin()) { detectarServidor(); rellenarDatosApp().catch(() => {}); iniciarHistorial().catch(() => {}); } }
+  try { await cargarTodo(); fidRevisar(); derive(); route(); render(); setTimeout(() => seriesPostear(), 60); offBarra(); if (!S._sinRed) { try { localStorage.setItem('cg_ultimaRed', new Date().toISOString()); } catch (e) {} setTimeout(offEnviar, 1500); } if (esAdmin()) { detectarServidor(); rellenarDatosApp().catch(() => {}); iniciarHistorial().catch(() => {}); } }
   catch (e) { fatal(errMsg(e)); }
   finally { arrancando = false; }
 }
@@ -1972,7 +1978,7 @@ function route() {
   const ok = id => { const c = ctrlById(id); return !!c; };
   if ((h.startsWith('c-') || h.startsWith('p-')) && ok(h.slice(2))) S.view = h;
   else if (['inicio', 'proyectos', 'vehiculos'].includes(h)) S.view = h;
-  else if (esAdmin() && ['bandeja', 'validar', 'cambios', 'movimientos', 'usuarios', 'ajustes'].includes(h)) S.view = h;
+  else if (esAdmin() && ['bandeja', 'validar', 'cambios', 'movimientos', 'programados', 'usuarios', 'ajustes'].includes(h)) S.view = h;
   else if (esAdmin() && h === 'cuentas') { S.view = 'cuentas'; if (S.ctaTab === 'tc' || S.ctaTab === 'pre') S.ctaTab = 'res'; }
   else if (esAdmin() && h === 'creditos') { S.view = 'cuentas'; S.ctaTab = 'pre'; }   // Créditos es la pestaña Préstamos de Cuentas (#creditos la abre directo)
   else if (esAdmin() && h === 'tarjetas') { S.view = 'cuentas'; S.ctaTab = 'tc'; }   // Tarjetas de crédito es una pestaña de Cuentas (#tarjetas la abre directo)
@@ -1991,7 +1997,7 @@ function renderTabs() {
   familiares().forEach(c => items.push(['c-' + c.id, `<span class="dot ${colorClass(c)}"></span>${esc(c.corto || c.nombre)}`]));
   if (a) items.push(['bandeja', `Bandeja ${nb ? `<span class="count">${nb}</span>` : ''}`], ['validar', `Por validar ${nv ? `<span class="count warn-bg">${nv}</span>` : ''}`]);
   const nc = a ? cambios().length : 0; if (nc || S.view === 'cambios') items.push(['cambios', `Revisar reparto ${nc ? `<span class="count bad-bg">${nc}</span>` : ''}`]);
-  if (a) items.push(['movimientos', 'Movimientos'], ['usuarios', 'Usuarios'], ['ajustes', 'Ajustes']);
+  if (a) { const np = (S.series || []).filter(x => x.plantilla && x.estado === 'activa').length; items.push(['movimientos', 'Movimientos'], ['programados', `Programados${np ? ` <span class="count muted-bg">${np}</span>` : ''}`], ['usuarios', 'Usuarios'], ['ajustes', 'Ajustes']); }
   const cur = S.view.startsWith('p-') ? 'proyectos' : S.view;
   // Escritorio: barra lateral agrupada (principal, gestores de gastos, administración). Teléfono: barra inferior + "Más".
   // Cada enlace lleva ícono y texto: con la barra contraída solo se ve el ícono (y el nombre al pasar el mouse).
@@ -1999,13 +2005,13 @@ function renderTabs() {
     const nom = txt.replace(/<[^>]+>/g, ' ').replace(/\s+\d+\s*$/, '').replace(/\s+/g, ' ').trim(); const n = navCount(l);
     const ico = dot || navIco(h === 'proyectos' ? 'proyectos' : NAV_I[h] ? h : 'mas');
     return `<a href="#${h}" class="${cls || ''}" title="${esc(nom)}" ${cur === h ? 'aria-current="page"' : ''}><span class="nv-i">${ico}${n ? `<i class="nv-n">${n}</i>` : ''}</span><span class="nv-t">${txt}</span></a>`; };
-  const esG = h => h === 'proyectos' || h.startsWith('c-'); const esAd = h => ['bandeja', 'validar', 'cambios', 'movimientos', 'usuarios', 'ajustes'].includes(h);
+  const esG = h => h === 'proyectos' || h.startsWith('c-'); const esAd = h => ['bandeja', 'validar', 'cambios', 'movimientos', 'programados', 'usuarios', 'ajustes'].includes(h);
   const prin = items.filter(([h]) => !esG(h) && !esAd(h)), gest = items.filter(([h]) => esG(h)), adm = items.filter(([h]) => esAd(h));
   const gestO = [...gest.filter(([h]) => h !== 'proyectos'), ...gest.filter(([h]) => h === 'proyectos')];
   $('#tabs').innerHTML = prin.map(x => lnk(x)).join('') + (gestO.length ? `<span class="nav-grp">Gestores de gastos</span>` + gestO.map(x => lnk(x, 'nav-sub')).join('') : '') + (adm.length ? `<span class="nav-grp">Administración</span>` + adm.map(x => lnk(x)).join('') : '');
   S._nav = {prin, gest: gestO, adm};
   if (esG(cur)) S.ultGestor = S.view;
-  { const T = {inicio: 'Inicio', cuentas: 'Cuentas', vehiculos: 'Vehículos', proyectos: 'Proyectos', bandeja: 'Bandeja', validar: 'Por validar', cambios: 'Revisar reparto', movimientos: 'Movimientos', usuarios: 'Usuarios', ajustes: 'Ajustes'};
+  { const T = {inicio: 'Inicio', cuentas: 'Cuentas', vehiculos: 'Vehículos', proyectos: 'Proyectos', bandeja: 'Bandeja', validar: 'Por validar', cambios: 'Revisar reparto', movimientos: 'Movimientos', programados: 'Programados', usuarios: 'Usuarios', ajustes: 'Ajustes'};
     const c0 = /^[cp]-/.test(S.view) ? ctrlById(S.view.slice(2)) : null; $('#hdTitulo').textContent = T[S.view] || (c0 ? (S.view.startsWith('p-') ? 'Proyectos' : (c0.corto || c0.nombre)) : 'Control de Gastos'); }
   renderTabbar(cur, gestO, adm); pildoras();
   { const tb = $('#tabs'), ca = tb.querySelector('[aria-current]'); if (ca && tb.scrollWidth > tb.clientWidth) tb.scrollLeft = ca.offsetLeft - (tb.clientWidth - ca.offsetWidth) / 2; }
@@ -2040,6 +2046,7 @@ function capaAnim(id) { const r = document.getElementById(id); if (!r) return; c
    Teléfono: barra inferior flotante (Inicio, Cuentas, Gestores, Vehículos, Más). "Gestores" junta Familia, Padres, Personales y
    Proyectos con un selector arriba de la vista; "Más" abre una hoja con lo administrativo, Guía, Bloqueo, Tema y Salir. */
 const NAV_I = {
+  programados: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/><path d="M12 13v3l2 1.5"/>',
   inicio: '<path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/>',
   cuentas: '<rect x="3" y="6" width="18" height="13" rx="3"/><path d="M3 10h18M16 14.5h2"/>',
   gestores: '<circle cx="9" cy="8" r="3.2"/><path d="M3 19a6 6 0 0 1 12 0M16 4.5a3 3 0 0 1 0 6M18 14a5 5 0 0 1 3 5"/>',
@@ -2110,6 +2117,7 @@ function render() {
   else if (S.view === 'movimientos') html = vMovimientos();
   else if (S.view === 'usuarios') html = vUsuarios();
   else if (S.view === 'ajustes') html = vAjustes();
+  else if (S.view === 'programados') html = vProgramados();
   else if (S.view === 'proyectos') html = vProyectos();
   else if (S.view === 'vehiculos') html = vVehiculos();
   else if (S.view === 'cuentas') html = vCuentas();
@@ -6230,13 +6238,16 @@ async function regGuardar(seguir) {
       const nuevo = d && d[0] ? d[0] : Object.assign(antes, row); Object.assign(regDe(F.id), nuevo); await regHist(F.id, 'editado', antes, nuevo); if (vinc) { derive(); S._regCreados = [F.id]; } }
     else if (a && F.rep && F.rep.frec && F.tipo !== 'ajuste') {   // repetir / cuotas: una serie con todos sus registros
       if (S.series === null) { toast('Para repetir corre primero en Supabase el SQL de la fase 4 (fase4.sql).'); throw 0; }
+      if (S.fSer) { S._regCreados = null; const r0 = await serCrear(F, row, vinc); S.regUlt = {tipo: F.tipo, cuenta: F.cuenta, destino: F.destino, fecha: F.fecha}; S._regDupOk = null; S._regN = (S._regN || 0) + 1;
+        if (!seguir) toast(r0); }
+      else {
       const plan = repPlan(F, row.monto); const ahora = new Date().toISOString(); const sr = {id: crUid(), frecuencia: F.rep.frec, veces: plan.length, cuotas: !!F.rep.cuotas, monto_total: F.rep.cuotas ? row.monto : crR2(row.monto * plan.length), creado_por: S.me.id, creado_el: ahora};
       await q(sb.from('registro_series').insert(sr)); (S.series || (S.series = [])).push(sr);
       const filas = plan.map(p => Object.assign({}, row, {id: crUid(), fecha: p.fecha, monto: p.monto, serie: sr.id, cuota: p.k, detalle: F.rep.cuotas ? `${row.detalle || 'Cuota'} (${p.k}/${p.n})` : row.detalle,
         monto_destino: row.monto_destino != null && F.rep.cuotas ? crR2(row.monto_destino / plan.length) : row.monto_destino, estado: 'oficial', creado_por: S.me.id, creado_el: ahora, aprobado_por: S.me.id, aprobado_el: ahora}));
       const d = await q(sb.from('registros').insert(filas).select(), seguir ? '' : `${filas.length} registros creados (${repTxt(F)})`); const nuevos = d && d.length ? d : filas; S.reg.push(...nuevos); S._regCreados = nuevos.map(n => n.id);
       for (const n of nuevos) await regHist(n.id, 'creado', null, n);
-      S.regUlt = {tipo: F.tipo, cuenta: F.cuenta, destino: F.destino, fecha: F.fecha}; S._regDupOk = null; S._regN = (S._regN || 0) + nuevos.length; }
+      S.regUlt = {tipo: F.tipo, cuenta: F.cuenta, destino: F.destino, fecha: F.fecha}; S._regDupOk = null; S._regN = (S._regN || 0) + nuevos.length; } }
     else { row.id = crUid(); row.estado = a ? 'oficial' : 'pendiente'; row.creado_por = S.me.id; row.creado_el = new Date().toISOString(); if (a) { row.aprobado_por = S.me.id; row.aprobado_el = row.creado_el; }
       const d = await q(sb.from('registros').insert(row).select(), seguir ? '' : a ? 'Registro guardado' : 'Enviado para aprobación'); const nuevo = d && d[0] ? d[0] : row; S.reg.push(nuevo); S._regCreados = [nuevo.id]; await regHist(nuevo.id, 'creado', null, nuevo); if (a) { derive(); await tjPagoAuto(F, nuevo); }
       S.regUlt = {tipo: F.tipo, cuenta: F.cuenta, destino: F.destino, fecha: F.fecha}; S._regDupOk = null; S._regN = (S._regN || 0) + 1; }
@@ -6404,7 +6415,7 @@ function regDetalleHtml(t) {
   const ACC = {creado: 'Creado', editado: 'Editado', aprobado: 'Aprobado', vinculado: 'Vinculado', rechazado: 'Rechazado', eliminado: 'Eliminado', restaurado: 'Restaurado'};
   const h = (S.regHist || []).filter(x => x.registro === r.id).sort((a, b) => String(a.el).localeCompare(String(b.el)));
   const sr = r.serie ? (S.reg || []).filter(x => x.serie === r.serie && x.estado === 'oficial') : []; const sigs = sr.filter(x => x.fecha >= r.fecha);
-  const serieHtml = r.serie ? `<div class="eyebrow">Repetición</div><div class="rg-hist"><div><span>${(S.series || []).find(x => x.id === r.serie) ? esc(((s0) => s0.cuotas ? 'Cuota ' + r.cuota + ' de ' + s0.veces : REP_FREC[s0.frecuencia][0] + ' · ' + r.cuota + ' de ' + s0.veces)((S.series || []).find(x => x.id === r.serie))) : 'Parte de una serie (' + r.cuota + ')'}</span><span>${sr.length} activos en la serie</span></div></div>
+  const serieHtml = r.serie ? `<div class="eyebrow">Repetición</div><div class="rg-hist"><div><span>${(S.series || []).find(x => x.id === r.serie) ? esc(((s0) => s0.cuotas ? 'Cuota ' + r.cuota + ' de ' + s0.veces : (REP_FREC[s0.frecuencia] || ['Repetición'])[0] + ' · ' + (s0.veces ? r.cuota + ' de ' + s0.veces : 'n.º ' + r.cuota + ' (sin fin)'))((S.series || []).find(x => x.id === r.serie))) : 'Parte de una serie (' + r.cuota + ')'}</span><span>${sr.length} activos en la serie</span></div></div>
     ${sigs.length > 1 ? `<div class="row" style="justify-content:flex-end">${S.serieConf === r.id ? `<span class="note">¿Eliminar este y los ${sigs.length - 1} siguientes?</span><button class="btn sm danger" data-act="regSerieElim" data-id="${esc(r.id)}">Sí, eliminar ${sigs.length}</button>` : `<button class="btn sm ghost danger" data-act="regSerieElim" data-id="${esc(r.id)}">Eliminar este y los siguientes (${sigs.length})</button>`}</div>` : ''}` : '';
   return `${(r.etiquetas || []).length ? `<div class="eyebrow">Etiquetas</div><div class="rg-etqs">${r.etiquetas.map(x => `<span class="chip">#${esc(x)}</span>`).join('')}</div>` : ''}${serieHtml}<div class="eyebrow">Historial del registro</div><div class="rg-hist">
       <div><span>Registrado por ${esc(nombreDe(r.creado_por))}</span><span>${cuando(r.creado_el)}</span></div>
@@ -6423,20 +6434,110 @@ async function regPublicarCatalogo() {
 /* ===================== Fase 4: comodidades de Registro Contable =====================
    Marcadores (plantillas de registro), repetir / cuotas, etiquetas y notas del día, y las vistas generales de todas las
    cuentas: Diario, Calendario, Mensual y Estadísticas (Cuentas → General). */
-const REP_FREC = {semana: ['Cada semana', 'semanal'], quincena: ['Cada 2 semanas', 'quincenal'], mes: ['Cada mes', 'mensual'], anio: ['Cada año', 'anual']};
+const REP_FREC = {semana: ['Cada semana', 'semanal'], quincena: ['Cada 2 semanas', 'quincenal'], mes: ['Cada mes', 'mensual'], ultimo: ['Último día de cada mes', 'mensual'], anio: ['Cada año', 'anual']};
 function repFecha(f0, frec, k) {
   const y = +f0.slice(0, 4), m = +f0.slice(5, 7) - 1, d = +f0.slice(8, 10);
   if (frec === 'semana' || frec === 'quincena') { const dt = new Date(Date.UTC(y, m, d + k * (frec === 'semana' ? 7 : 14))); return dt.toISOString().slice(0, 10); }
   if (frec === 'mes') return tjFechaDia(y, m + k, d);
+  if (frec === 'ultimo') return tjFechaDia(y, m + k, 31);
   return tjFechaDia(y + k, m, d);
 }
 // repPlan: las fechas e importes que va a generar la repetición del formulario.
 function repPlan(F, total) {
-  const R = F.rep; if (!R || !R.frec || !(R.n >= 2)) return null; const n = Math.min(120, Math.max(2, Math.round(R.n)));
+  const R = F.rep; if (!R || !R.frec) return null; if (R.sinFin && !R.cuotas) return Array.from({length: 3}, (_, k) => ({fecha: repFecha(repInicio(F), R.frec, k), monto: Math.abs(+total || 0), k: k + 1, n: null}));
+  if (!(R.n >= 2)) return null; const n = Math.min(120, Math.max(2, Math.round(R.n)));
   const t = Math.abs(+total || 0); const base = R.cuotas ? Math.floor(t / n * 100) / 100 : t;
-  return Array.from({length: n}, (_, k) => ({fecha: repFecha(F.fecha || hoy(), R.frec, k), monto: R.cuotas && k === n - 1 ? crR2(t - base * (n - 1)) : base, k: k + 1, n}));
+  return Array.from({length: n}, (_, k) => ({fecha: repFecha(repInicio(F), R.frec, k), monto: R.cuotas && k === n - 1 ? crR2(t - base * (n - 1)) : base, k: k + 1, n}));
 }
-const repTxt = F => { const R = F.rep; if (!R || !R.frec) return 'No se repite'; return R.cuotas ? `${R.n} cuotas ${REP_FREC[R.frec][1]}es` : `${REP_FREC[R.frec][0]} · ${R.n} veces`; };
+// vProgramados: VISTA PROGRAMADOS: las series que se registran solas en su fecha (activas, pausadas y terminadas) y las viejas creadas por adelantado.
+function serTitulo(sr) { const P = sr.plantilla || {}; if (P.tipo === 'traslado') return `${ctaInfo(P.cuenta || '').nom || P.cuenta || '¿?'} → ${ctaInfo(P.cuenta_destino || '').nom || P.cuenta_destino || '¿?'}`;
+  return P.detalle ? notaG(P.grupal, P.subgrupal, P.detalle) || P.detalle : subG(P.grupal, P.subgrupal) || catG(P.grupal || '') || 'Registro'; }
+function vProgramados() {
+  const l = (S.series || []).filter(x => x.plantilla); const vie = (S.series || []).filter(x => !x.plantilla);
+  const regsDe = id => (S.reg || []).filter(r => r.serie === id && r.estado !== 'eliminado').sort((a, b) => a.fecha.localeCompare(b.fecha));
+  const frecTxt = sr => `${(REP_FREC[sr.frecuencia] || [sr.frecuencia])[0]}${sr.cuotas ? ' · en cuotas' : ''}`;
+  const fila = sr => { const P = sr.plantilla; const mon = P.cuenta ? ctaInfo(P.cuenta).mon : 'L'; const hechos = regsDe(sr.id); const ed = S.serEdit === sr.id; const ab = S.serVer === sr.id;
+    const omit = Math.max(0, (+sr.publicados || 0) - hechos.length); const prog = (sr.sin_fin ? `${hechos.length} registrados · sin fin` : `${hechos.length} de ${sr.veces}`) + (omit ? ` · ${omit} omitido${omit > 1 ? 's' : ''} en pausa` : '');
+    const pct = sr.sin_fin ? 0 : Math.min(100, (+sr.publicados || 0) / (+sr.veces || 1) * 100);
+    const est = sr.estado === 'activa' ? '' : sr.estado === 'pausada' ? '<span class="chip warn">pausado</span>' : '<span class="chip">terminado</span>';
+    const prox = sr.estado === 'activa' && sr.proxima ? `<b>${fFecha(sr.proxima)}</b><span class="note">${sr.proxima === hoy() ? 'hoy' : 'próximo'}</span>` : sr.estado === 'pausada' && sr.proxima ? `<span class="note">tocaba el ${fFecha(sr.proxima)}</span>` : '<span class="note">—</span>';
+    const acc = sr.estado === 'terminada' ? '' : `<button class="btn sm ghost" data-act="serEditar" data-id="${esc(sr.id)}">${ed ? 'Cerrar' : 'Editar'}</button><button class="btn sm ghost" data-act="serPausa" data-id="${esc(sr.id)}">${sr.estado === 'pausada' ? 'Reanudar' : 'Pausar'}</button><button class="btn sm ghost ${S.serConf === sr.id ? 'danger' : ''}" data-act="serTerminar" data-id="${esc(sr.id)}">${S.serConf === sr.id ? '¿Terminar? Sí' : 'Terminar'}</button>`;
+    const form = ed ? `<div class="form ser-ed"><label>Importe${sr.cuotas ? ' total' : ''}<input class="in num" id="seMonto" inputmode="decimal" value="${esc(String(sr.cuotas ? +sr.monto_total : +P.monto))}" ${sr.cuotas && +sr.publicados ? 'disabled title="Ya hay cuotas registradas: no se puede cambiar el total"' : ''}></label>
+        <label>${P.tipo === 'traslado' ? 'De' : 'Cuenta'}<select class="in" id="seCta">${ctaNombres().filter(c => !ctaInfo(c).elim && (ctaInfo(c).estado === 'activa' || c === P.cuenta)).map(c => `<option value="${esc(c)}" ${c === P.cuenta ? 'selected' : ''}>${esc(ctaInfo(c).nom)}</option>`).join('')}</select></label>
+        <label>Próxima fecha<input class="in" id="seProx" type="date" value="${esc(sr.proxima || '')}" min="${hoy()}" ${sr.cuotas ? 'disabled title="En cuotas las fechas son fijas"' : ''}></label>
+        <label>Descripción<input class="in" id="seDesc" value="${esc(P.descripcion || '')}"></label>
+        <div class="row" style="grid-column:1/-1;justify-content:flex-end;gap:8px"><span class="note" style="margin-right:auto">Los cambios valen para los próximos; los ya registrados no cambian.</span><button class="btn sm pri" data-act="serGuardar" data-id="${esc(sr.id)}">Guardar</button></div></div>` : '';
+    const lst = ab ? `<div class="ser-lst">${hechos.length ? hechos.slice().reverse().map(r => `<div><span>${fFecha(r.fecha)}</span><span class="note">${esc(r.detalle || '')}</span><span class="num">${ctaFmt(+r.monto, mon)}</span></div>`).join('') : '<div class="note">Todavía no se ha registrado ninguno.</div>'}</div>` : '';
+    return `<div class="ser-it ${sr.estado}"><div class="ser-top"><div class="ser-ico ${esc(P.tipo)}" aria-hidden="true">${P.tipo === 'ingreso' ? '+' : P.tipo === 'traslado' ? '⇄' : '−'}</div>
+      <div class="ser-m"><b>${esc(serTitulo(sr))}</b> ${est}<div class="note">${REG_TIPOS[P.tipo] ? REG_TIPOS[P.tipo][0] : ''}${P.tipo !== 'traslado' && P.cuenta ? ' · ' + esc(ctaInfo(P.cuenta).nom) : ''}${P.descripcion ? ' · ' + esc(P.descripcion) : ''}</div>
+        <div class="note">${frecTxt(sr)} · desde ${fFecha(sr.fecha_inicio)} · ${prog}</div>${sr.sin_fin ? '' : `<div class="ser-bar"><i style="width:${pct.toFixed(1)}%"></i></div>`}</div>
+      <div class="ser-v"><span class="num">${ctaFmt(sr.cuotas ? +P.monto : +P.monto, mon)}</span><div class="ser-px">${prox}</div></div></div>
+      <div class="row ser-acc"><button class="btn sm ghost" data-act="serVer" data-id="${esc(sr.id)}" aria-expanded="${ab}">${ab ? 'Ocultar' : 'Ver'} registrados (${hechos.length})</button><span style="flex:1"></span>${acc}</div>${form}${lst}</div>`; };
+  const grupo = (t, ls, vacio) => `<div class="panel"><div class="hd"><h2>${t} <span class="count muted-bg">${ls.length}</span></h2></div><div class="bd ser-g">${ls.length ? ls.sort((a, b) => String(a.proxima || '9').localeCompare(String(b.proxima || '9'))).map(fila).join('') : `<div class="note">${vacio}</div>`}</div></div>`;
+  const act = l.filter(x => x.estado === 'activa'), pau = l.filter(x => x.estado === 'pausada'), ter = l.filter(x => x.estado === 'terminada');
+  const filaV = sr => { const rs = regsDe(sr.id); const fut = rs.filter(r => r.fecha > hoy()); const r0 = rs[0] || {};
+    return `<div class="ser-it"><div class="ser-top"><div class="ser-ico ${esc(r0.tipo || '')}" aria-hidden="true">↻</div><div class="ser-m"><b>${esc(r0.detalle ? String(r0.detalle).replace(/\s*\(\d+\/\d+\)$/, '') : subG(r0.grupal, r0.subgrupal) || 'Serie')}</b><div class="note">${(REP_FREC[sr.frecuencia] || [''])[0]} · ${rs.length} registros${fut.length ? ` · <b>${fut.length} ya creados con fecha futura</b>` : ''}</div></div>
+      <div class="ser-v">${fut.length && S.fSer ? `<button class="btn sm ${S.serConf === sr.id ? 'danger' : ''}" data-act="serConvertir" data-id="${esc(sr.id)}" title="Quita los registros futuros y los deja programados: se registrarán solos en su fecha">${S.serConf === sr.id ? '¿Convertir? Sí' : 'Convertir en programado'}</button>` : ''}</div></div></div>`; };
+  const viejas = vie.filter(sr => regsDe(sr.id).some(r => r.fecha > hoy()));
+  return `<section class="stack"><div class="row" style="justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap"><div><div class="eyebrow">Administración</div><h1 style="margin:2px 0 0">Registros programados</h1>
+      <div class="note" style="max-width:70ch">Se registran solos el día que les toca (al abrir la app ese día o después). Nada se registra por adelantado: tus saldos solo cambian cuando llega la fecha.</div></div>
+      <button class="btn pri" data-act="serNuevo">+ Nuevo programado</button></div>
+    ${S.fSer ? '' : '<div class="tj-aviso"><span>Para programar registros corre primero en Supabase <b>programados.sql</b>. Mientras tanto, “Repetir” sigue creando todos los registros de una vez.</span></div>'}
+    ${grupo('Activos', act, 'No tienes registros programados. Crea uno con <b>+ Nuevo programado</b> o desde el formulario de registro, en <b>Repetir</b>.')}
+    ${pau.length ? grupo('Pausados', pau, '') : ''}
+    ${viejas.length ? `<div class="panel"><div class="hd"><h2>Creados por adelantado <span class="count muted-bg">${viejas.length}</span></h2></div><div class="bd ser-g"><div class="note">Repeticiones de antes: todos sus registros ya existen, también los de fechas futuras. Conviértelas para que esos futuros se registren solos en su fecha.</div>${viejas.map(filaV).join('')}</div></div>` : ''}
+    ${ter.length ? `<details class="panel"><summary class="hd" style="cursor:pointer"><h2>Terminados <span class="count muted-bg">${ter.length}</span></h2></summary><div class="bd ser-g">${ter.map(fila).join('')}</div></details>` : ''}
+  </section>`;
+}
+/* ===================== Registros programados =====================
+   Una serie guarda la plantilla del registro, su frecuencia y cuántos lleva publicados. Nada se crea por adelantado: cada vez que la app
+   se abre o se actualiza (con un administrador), se registran los que ya llegaron a su fecha. Para que dos dispositivos no publiquen
+   el mismo, primero se "reserva" el avance de la serie (solo si nadie lo cambió) y luego se insertan los registros. */
+const SER_FUERA = ['id', 'fecha', 'estado', 'creado_por', 'creado_el', 'aprobado_por', 'aprobado_el', 'actualizado_el', 'serie', 'cuota'];
+function serFecha(sr, k) { return repFecha(sr.fecha_inicio, sr.frecuencia, k); }
+function serFila(sr, k, fecha, ahora) {
+  const P = sr.plantilla || {}; const n = +sr.veces || 0; const r = {}; Object.keys(P).forEach(x => { if (x[0] !== '_' && !SER_FUERA.includes(x)) r[x] = P[x]; });
+  let monto = +P.monto || 0, mD = P.monto_destino != null ? +P.monto_destino : null;
+  if (sr.cuotas && n) { const t = +sr.monto_total || monto; const base = Math.floor(t / n * 100) / 100; monto = k === n - 1 ? crR2(t - base * (n - 1)) : base;
+    if (mD != null) mD = crR2(mD / n); r.detalle = `${P.detalle || 'Cuota'} (${k + 1}/${n})`; }
+  return Object.assign(r, {id: crUid(), fecha, monto, monto_destino: mD, serie: sr.id, cuota: k + 1, estado: 'oficial', creado_por: S.me.id, creado_el: ahora, aprobado_por: S.me.id, aprobado_el: ahora});
+}
+// serCrear: guarda la serie desde el formulario y publica de una vez lo que ya llegó a su fecha (p. ej. el de hoy).
+async function serCrear(F, row, vinc) {
+  const R = F.rep; const sinFin = !!R.sinFin && !R.cuotas; const n = sinFin ? null : Math.min(120, Math.max(2, Math.round(R.n || 2)));
+  const P = {}; Object.keys(row).forEach(x => { if (!SER_FUERA.includes(x)) P[x] = row[x]; }); if (vinc) P._vinc = vinc;
+  if (R.cuotas) P.monto = crR2(row.monto / n);
+  const ini = repInicio(F); const ahora = new Date().toISOString();
+  const sr = {id: crUid(), frecuencia: R.frec, veces: n, cuotas: !!R.cuotas, monto_total: R.cuotas ? row.monto : sinFin ? null : crR2(row.monto * n), plantilla: P, fecha_inicio: ini, proxima: ini,
+    publicados: 0, sin_fin: sinFin, estado: 'activa', creado_por: S.me.id, creado_el: ahora};
+  await q(sb.from('registro_series').insert(sr)); (S.series || (S.series = [])).push(sr);
+  const hechos = await seriesPostear(sr.id, true);
+  const sig = sr.estado === 'activa' && sr.proxima ? fFecha(sr.proxima) : '';
+  return hechos.length ? `Programado (${repTxt(F)}): ${hechos.length} registrado${hechos.length > 1 ? 's' : ''} hoy${sig ? ', el siguiente el ' + sig : ''}` : `Programado (${repTxt(F)}): el primero se registrará el ${fFecha(ini)}`;
+}
+// seriesPostear: registra lo que ya llegó a su fecha. Devuelve los registros creados.
+async function seriesPostear(soloId, callado) {
+  if (!S.me || !esAdmin() || !S.fSer || S._posteando || !S.reg || navigator.onLine === false) return []; S._posteando = true; const creados = [];
+  try {
+    for (const sr of (S.series || []).filter(x => x.plantilla && x.estado === 'activa' && (!soloId || x.id === soloId))) {
+      const hoyF = hoy(); const k0 = +sr.publicados || 0; let k = k0; const fechas = [];
+      while ((sr.sin_fin || k < +sr.veces) && fechas.length < 60) { const f = serFecha(sr, k); if (f > hoyF) break; fechas.push([k, f]); k++; }
+      if (!fechas.length) continue;
+      const fin = !sr.sin_fin && k >= +sr.veces; const ch = {publicados: k, proxima: fin ? null : serFecha(sr, k), estado: fin ? 'terminada' : 'activa'};
+      const {data, error} = await sb.from('registro_series').update(ch).eq('id', sr.id).eq('publicados', k0).select(); if (error || !data || !data.length) continue;   // otro dispositivo ya lo hizo
+      Object.assign(sr, ch); const ahora = new Date().toISOString(); const filas = fechas.map(([kk, f]) => serFila(sr, kk, f, ahora));
+      try { const d = await q(sb.from('registros').insert(filas).select()); const nv = d && d.length ? d : filas; S.reg.push(...nv); creados.push(...nv);
+        for (const r of nv) await regHist(r.id, 'creado', null, Object.assign({programado: true}, r));
+        if (sr.plantilla._vinc && ['gasto', 'ingreso'].includes(sr.plantilla.tipo)) { derive(); await regAsignarCtrl(nv.map(r => r.id), sr.plantilla.tipo, sr.plantilla._vinc); } }
+      catch (e) { const back = {publicados: k0, proxima: fechas[0][1], estado: 'activa'}; await sb.from('registro_series').update(back).eq('id', sr.id); Object.assign(sr, back); }
+    }
+  } finally { S._posteando = false; }
+  if (creados.length) { derive(); render(); if (ctaAbierta() && S.ctaFicha) pintarCtaFicha(); if (!callado) toast(`${creados.length} registro${creados.length > 1 ? 's programados registrados' : ' programado registrado'} hoy`); }
+  return creados;
+}
+// repInicio: primera fecha de la repetición ("último día de cada mes" arranca el último día del mes de la fecha del formulario).
+const repInicio = F => { const f = F.fecha || hoy(); return F.rep && F.rep.frec === 'ultimo' ? tjFechaDia(+f.slice(0, 4), +f.slice(5, 7) - 1, 31) : f; };
+const repTxt = F => { const R = F.rep; if (!R || !R.frec) return 'No se repite'; return R.cuotas ? `${R.n} cuotas ${REP_FREC[R.frec][1]}es` : `${REP_FREC[R.frec][0]} · ${R.sinFin ? 'sin fin' : R.n + ' veces'}`; };
 // Etiquetas: texto separado por comas; se guardan sin repetir.
 const etqLista = x => [...new Set(String(x || '').split(',').map(s2 => s2.trim()).filter(Boolean))];
 function etqUsadas() { const m = new Map(); (S.reg || []).forEach(r => (r.etiquetas || []).forEach(e => m.set(e, (m.get(e) || 0) + 1))); (S.marc || []).forEach(r => (r.etiquetas || []).forEach(e => m.set(e, (m.get(e) || 0) + 1)));
@@ -6469,9 +6570,11 @@ function repPanelHtml() {
   const F = S.regF; const R = F.rep || (F.rep = {frec: '', n: 12, cuotas: false}); const plan = repPlan(F, numDe(F.monto)); const mon = F.cuenta ? ctaInfo(F.cuenta).mon : 'L';
   return `<div class="rg-rep">
     <div class="ctt-cls">${[['', 'No se repite'], ...Object.entries(REP_FREC).map(([k, v]) => [k, v[0]])].map(([k, t]) => `<button type="button" class="ctt-c ${R.frec === k ? 'on' : ''}" data-act="repFrec" data-v="${k}">${t}</button>`).join('')}</div>
-    ${R.frec ? `<div class="rg-repn"><span>Cuántas veces en total</span><div class="rg-step"><button type="button" class="btn sm ghost" data-act="repN" data-v="-1" aria-label="Menos">−</button><input class="in num" id="rgRepN" inputmode="numeric" value="${R.n}"><button type="button" class="btn sm ghost" data-act="repN" data-v="1" aria-label="Más">+</button></div></div>
+    ${R.frec && S.fSer && !R.cuotas ? `<label class="ctt-sw"><span><b>Sin fecha de fin</b><span class="note">Se repite hasta que lo pauses o termines en Programados.</span></span><input type="checkbox" class="sw" id="rgRepSF" ${R.sinFin ? 'checked' : ''}></label>` : ''}
+    ${R.frec ? `<div class="rg-repn" ${R.sinFin && !R.cuotas ? 'hidden' : ''}><span>Cuántas veces en total</span><div class="rg-step"><button type="button" class="btn sm ghost" data-act="repN" data-v="-1" aria-label="Menos">−</button><input class="in num" id="rgRepN" inputmode="numeric" value="${R.n}"><button type="button" class="btn sm ghost" data-act="repN" data-v="1" aria-label="Más">+</button></div></div>
       ${F.tipo !== 'ajuste' ? `<label class="ctt-sw"><span><b>Dividir el importe en cuotas</b><span class="note">${R.cuotas ? 'El importe escrito es el total; cada registro lleva su parte y el detalle dice (1/' + R.n + '), (2/' + R.n + ')…' : 'Cada registro lleva el importe completo.'}</span></span><input type="checkbox" class="sw" id="rgRepC" ${R.cuotas ? 'checked' : ''}></label>` : ''}
-      <div class="note rg-repv">${plan ? `Se crearán <b>${plan.length} registros</b> del ${fFecha(plan[0].fecha)} al ${fFecha(plan[plan.length - 1].fecha)}${numDe(F.monto) > 0 ? ` · ${R.cuotas ? ctaFmt(plan[0].monto, mon) + ' c/u' : ctaFmt(plan[0].monto, mon) + ' cada uno'}` : ''}. Los de fechas futuras aparecen como <span class="chip warn">programado</span>.` : ''}</div>` : ''}
+      <div class="note rg-repv">${plan ? (S.fSer ? `<b>${R.sinFin && !R.cuotas ? 'Sin fin' : plan.length + ' registros'}</b>: ${plan.slice(0, 3).map(p => fFecha(p.fecha)).join(', ')}${R.sinFin && !R.cuotas ? '…' : plan.length > 3 ? '… hasta el ' + fFecha(plan[plan.length - 1].fecha) : ''}${numDe(F.monto) > 0 ? ` · ${ctaFmt(plan[0].monto, mon)}${R.cuotas ? ' c/u' : ' cada uno'}` : ''}.<br>Nada se registra por adelantado: cada uno se registra solo el día que le toca${plan[0].fecha <= hoy() ? ' (el primero, hoy mismo)' : ''}. Los administras en <b>Programados</b>.`
+      : `Se crearán <b>${plan.length} registros</b> del ${fFecha(plan[0].fecha)} al ${fFecha(plan[plan.length - 1].fecha)}${numDe(F.monto) > 0 ? ` · ${R.cuotas ? ctaFmt(plan[0].monto, mon) + ' c/u' : ctaFmt(plan[0].monto, mon) + ' cada uno'}` : ''}. Los de fechas futuras aparecen como <span class="chip warn">programado</span>. (Para que se registren solos en su fecha corre <b>programados.sql</b>.)`) : ''}</div>` : ''}
     <div class="row" style="justify-content:flex-end"><button type="button" class="btn sm pri" data-act="regPickX">Listo</button></div></div>`;
 }
 /* --- Vistas generales: Cuentas → General --- */
@@ -6597,7 +6700,8 @@ document.addEventListener('click', async e => {
 });
 document.addEventListener('change', e => { const F = S.regF; if (!F || !F.rep) return;
   if (e.target.id === 'rgRepN') { F.rep.n = Math.min(120, Math.max(2, Math.round(+e.target.value || 2))); regLeerForm(); S._regFoco = true; pintarRegForm(); }
-  if (e.target.id === 'rgRepC') { F.rep.cuotas = e.target.checked; regLeerForm(); S._regFoco = true; pintarRegForm(); } });
+  if (e.target.id === 'rgRepC') { F.rep.cuotas = e.target.checked; regLeerForm(); S._regFoco = true; pintarRegForm(); }
+  if (e.target.id === 'rgRepSF') { F.rep.sinFin = e.target.checked; regLeerForm(); S._regFoco = true; pintarRegForm(); } });
 
 /* ===================== Fase 4B: registro nativo por apartado =====================
    Tarjeta = cuenta: cada tarjeta de crédito se ve y se usa como UNA cuenta con saldo en L y en $. Sus cuentas de la app
@@ -7951,6 +8055,33 @@ document.addEventListener('click', async e => {
   if (act === 'ctaTab') { S.ctaTab = b.dataset.v; const h = S.ctaTab === 'tc' ? '#tarjetas' : S.ctaTab === 'pre' ? '#creditos' : '#cuentas'; if (location.hash !== h) history.replaceState(null, '', h); render(); return window.scrollTo(0, 0); }
   if (act === 'ctaVerOc') { S.ctaVerOc = !S.ctaVerOc; return render(); }
   if (act === 'ctaOrdenar') { S.ctaOrdenar = !S.ctaOrdenar; return render(); }
+  if (act === 'serNuevo') { abrirRegForm(); const F = S.regF; if (F) { F.tipo = F.tipo === 'ajuste' ? 'gasto' : F.tipo; F.rep = {frec: 'ultimo', n: 12, cuotas: false, sinFin: !!S.fSer}; S.regPick = 'rep'; pintarRegForm(); } return; }
+  if (act === 'serVer') { S.serVer = S.serVer === b.dataset.id ? null : b.dataset.id; return render(); }
+  if (act === 'serEditar') { S.serEdit = S.serEdit === b.dataset.id ? null : b.dataset.id; return render(); }
+  if (['serPausa', 'serTerminar', 'serGuardar', 'serConvertir'].includes(act)) { const sr = (S.series || []).find(x => x.id === b.dataset.id); if (!sr) return;
+    let ch = null, msg = '';
+    if (act === 'serPausa') { if (sr.estado === 'pausada') { ch = {estado: 'activa'}; msg = 'Programado reanudado';
+        if (!sr.cuotas) { let k = +sr.publicados || 0; while ((sr.sin_fin || k < +sr.veces) && serFecha(sr, k) < hoy()) k++;   // lo que se perdió durante la pausa no se registra
+          if (!sr.sin_fin && k >= +sr.veces) { ch = {estado: 'terminada', proxima: null, publicados: k}; msg = 'Ya no quedaban fechas: programado terminado'; } else Object.assign(ch, {publicados: k, proxima: serFecha(sr, k)}); } }
+      else { ch = {estado: 'pausada'}; msg = 'Programado en pausa: no se registrará hasta reanudarlo'; } }
+    if (act === 'serTerminar') { if (S.serConf !== sr.id) { S.serConf = sr.id; setTimeout(() => { if (S.serConf === sr.id) { S.serConf = null; render(); } }, 5000); return render(); }
+      S.serConf = null; ch = {estado: 'terminada', proxima: null}; msg = 'Programado terminado: lo ya registrado se conserva'; }
+    if (act === 'serGuardar') { const P = Object.assign({}, sr.plantilla); const m = numDe($('#seMonto').value); if (!(m > 0)) return toast('Escribe un importe mayor que cero.');
+      ch = {}; if (sr.cuotas) { if (!+sr.publicados) { ch.monto_total = crR2(m); P.monto = crR2(m / +sr.veces); } } else P.monto = crR2(m);
+      P.cuenta = $('#seCta').value || P.cuenta; P.descripcion = $('#seDesc').value.trim() || null; ch.plantilla = P;
+      const px = $('#seProx') && !$('#seProx').disabled ? $('#seProx').value : '';
+      if (px && px !== sr.proxima) { if (px < hoy()) return toast('La próxima fecha no puede ser anterior a hoy.'); ch.fecha_inicio = px; ch.publicados = 0;
+        if (!sr.sin_fin) ch.veces = Math.max(1, +sr.veces - (+sr.publicados || 0)); ch.proxima = px; ch.frecuencia = sr.frecuencia === 'ultimo' && px !== tjFechaDia(+px.slice(0, 4), +px.slice(5, 7) - 1, 31) ? 'mes' : sr.frecuencia; }
+      msg = 'Programado actualizado'; S.serEdit = null; }
+    if (act === 'serConvertir') { if (S.serConf !== sr.id) { S.serConf = sr.id; setTimeout(() => { if (S.serConf === sr.id) { S.serConf = null; render(); } }, 5000); return render(); }
+      S.serConf = null; const rs = (S.reg || []).filter(r => r.serie === sr.id && r.estado !== 'eliminado').sort((a, c) => a.fecha.localeCompare(c.fecha)); const fut = rs.filter(r => r.fecha > hoy()); if (!fut.length) return;
+      const P = {}; Object.keys(fut[0]).forEach(x => { if (!SER_FUERA.includes(x)) P[x] = fut[0][x]; }); if (sr.cuotas && P.detalle) P.detalle = String(P.detalle).replace(/\s*\(\d+\/\d+\)$/, '');
+      const pub = rs.length - fut.length; ch = {plantilla: P, fecha_inicio: rs[0].fecha, publicados: pub, proxima: fut[0].fecha, sin_fin: false, estado: 'activa', veces: rs.length};
+      const ahora = new Date().toISOString();
+      try { for (const x of fut) { const antes = Object.assign({}, x); await q(sb.from('registros').update({estado: 'eliminado', actualizado_el: ahora}).eq('id', x.id)); x.estado = 'eliminado'; await regHist(x.id, 'eliminado', antes, Object.assign({}, x, {motivo: 'pasa a programado'})); } } catch (e) { return render(); }
+      msg = `${fut.length} registros futuros quitados: se registrarán solos en su fecha`; }
+    try { await q(sb.from('registro_series').update(ch).eq('id', sr.id), msg); Object.assign(sr, ch); } catch (e) {}
+    derive(); render(); if (ch && ch.estado === 'activa') seriesPostear(sr.id); return; }
   if (act === 'plRenovar') { S.plRenov = !S.plRenov; const n = $('.pl-nuevo'); if (n) n.hidden = !S.plRenov; b.setAttribute('aria-expanded', String(S.plRenov)); if (S.plRenov) { const u = $('#plU4'); u && u.focus(); } return; }
   if (act === 'plDeshacer') { const k = b.dataset.k, id = b.dataset.id; const vs = (k === 'tj' ? tjVers(tjById(id)) : ctaVers(id)).map(v => Object.assign({}, v)); if (vs.length < 2) return;
     if (S.confirmPl !== id) { S.confirmPl = id; b.textContent = '¿Quitar la renovación? Sí'; b.classList.add('danger'); setTimeout(() => { if (S.confirmPl === id) S.confirmPl = null; }, 5000); return; }
