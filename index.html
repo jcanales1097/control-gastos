@@ -889,7 +889,11 @@ body.cta-abierta{overflow:hidden}
 .cta-cerr .cta-chev{transform:rotate(0)}.cta-cerr .cta-gh{border-bottom:0}
 @media (hover:hover){.cta-gh[data-act]:hover{filter:brightness(.97)}}
 .cta-colbar{justify-content:flex-end;margin-bottom:-6px;gap:8px;flex-wrap:wrap}.cta-agr{display:inline-flex;gap:2px;padding:3px;border-radius:18px;background:var(--glass);border:1px solid var(--glass-line);margin-right:auto}.cta-agr button{border:0;background:transparent;color:var(--muted);font:600 12.5px inherit;font-family:inherit;padding:6px 14px;border-radius:15px;cursor:pointer;transition:background .2s var(--ease-ios),color .2s}.cta-agr button.on{background:var(--panel);color:var(--fg);box-shadow:0 2px 8px rgba(0,0,0,.14)}
-.cta-bco{font-weight:600;color:var(--azul)}.pr-del{display:flex;justify-content:flex-end;align-items:center;gap:8px;padding:0 14px 10px;margin-top:-4px;border-bottom:1px solid var(--line)}
+.cta-bco{font-weight:600;color:var(--azul)}
+.pl-form{border:1px solid var(--line);border-radius:14px;padding:12px 14px;display:grid;gap:10px}.pl-hist{display:grid;gap:6px}.pl-h{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center}
+.pl-lst{display:grid;gap:8px}.pl-v{display:flex;gap:10px;align-items:flex-start;opacity:.78}.pl-v.on{opacity:1}.pl-v b{font-family:var(--mono,ui-monospace,monospace)}
+.tj-plastic.sm{width:30px;height:20px;flex:none;margin-top:2px}.tj-plastic.viejo{filter:grayscale(1);opacity:.6}
+.tjm-u4{font-family:var(--mono,ui-monospace,monospace);font-weight:600}.tjm-u4.viejo{color:var(--muted)}.pr-del{display:flex;justify-content:flex-end;align-items:center;gap:8px;padding:0 14px 10px;margin-top:-4px;border-bottom:1px solid var(--line)}
 .deb-bar{height:4px;border-radius:2px;background:var(--line);margin:6px 0 4px;max-width:260px;overflow:hidden}.deb-bar i{display:block;height:100%;border-radius:2px;background:var(--bad);transition:width .5s var(--ease-ios)}
 .cta-gt .note{font-family:var(--font, inherit);font-family:Inter,system-ui,sans-serif;font-weight:500}.deb-disp b{font-weight:700}.deb-t{font-weight:700;margin-left:4px}.deb-t.neg{color:var(--bad)}.deb-t.pos{color:var(--good)}.cta-deb .pr-v{display:flex;flex-direction:column;align-items:flex-end}.tj-bcos{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.tj-bcos .chip{font-weight:600}
 .cta-gh .cta-gt{margin-left:auto;font-weight:600;font-size:12.5px;white-space:nowrap}
@@ -5670,9 +5674,20 @@ function vTjFicha(t) {
       <div class="kpi"><div class="eyebrow">Límite</div><div class="v">${lim ? tjU(lim) : '—'}</div><div class="note">${lim && tasa ? '≈ ' + L(lim * tasa) + ' a tasa del día' : ''}</div></div>
       <div class="kpi"><div class="eyebrow">Usado</div><div class="v">${usadoU != null ? tjU(usadoU) : '—'}</div><div class="note">${L(deudaL)}${deudaU ? ' + ' + tjU(deudaU) : ''} sin pagar</div></div>
       <div class="kpi"><div class="eyebrow">Disponible aprox.</div><div class="v ${lim && usadoU != null && usadoU > lim * .8 ? 'neg' : ''}">${lim && usadoU != null ? (tasa ? '≈ ' + L(crR2((lim - usadoU - intraU) * tasa)) : tjU(crR2(lim - usadoU - intraU))) : '—'}</div><div class="note">${lim && usadoU != null ? (tasa ? tjU(crR2(lim - usadoU - intraU)) + ' a tasa del día · ' : '') + Math.round(usadoU / lim * 100) + ' % del límite usado' : 'agrega el límite y la tasa'}</div></div></div>
-    ${tjCtasBanco(t)}${intraU ? `<div class="bd note">Los financiamientos de esta tarjeta ocupan ${tjU(intraU)} del disponible (capital de cuotas que todavía no llegan a un corte).</div>` : ''}
+    ${tjCtasBanco(t)}${tjPlResumen(t)}${intraU ? `<div class="bd note">Los financiamientos de esta tarjeta ocupan ${tjU(intraU)} del disponible (capital de cuotas que todavía no llegan a un corte).</div>` : ''}
 `, S.tjVista === 'mov' ? vTjMov(t) : S.tjVista === 'cortes' ? vTjMov(t, 'l') : S.tjVista === 'fin' ? vTjFin(t) : vTjExt(t))}
     </div>`;
+}
+// tjPlResumen: los plásticos que ha tenido la tarjeta (renovaciones), con su vigencia y lo que se registró con cada uno.
+function tjPlResumen(t) {
+  const vs = tjVers(t); if (vs.length < 2) return '';
+  const filas = ['L', 'USD'].flatMap(m => tjDatos(t, m).filas.map(f => ({f, m})));
+  const li = [...vs].reverse().map(v => { const en = filas.filter(({f}) => tjVerEn(t, f.t.fecha) === v); const cg = en.filter(({f}) => f.lado === 'r');
+    const L_ = crR2(-cg.filter(z => z.m === 'L').reduce((a, z) => a + z.f.v, 0)), U_ = crR2(-cg.filter(z => z.m === 'USD').reduce((a, z) => a + z.f.v, 0));
+    return `<div class="pl-v ${v.hasta ? '' : 'on'}"><span class="tj-plastic sm ${v.hasta ? 'viejo' : ''}" aria-hidden="true"></span><div style="min-width:0"><b>•••• ${esc(v.u4)}</b> ${v.hasta ? '<span class="chip">anterior</span>' : '<span class="chip ok">vigente</span>'}
+      <div class="note">${v.desde ? fFecha(v.desde) : 'desde el inicio'} – ${v.hasta ? fFecha(v.hasta) : 'hoy'}${v.vence ? ' · vence ' + esc(v.vence) : ''}${v.motivo ? ' · ' + esc(PL_MOT[v.motivo] || v.motivo) : ''}</div>
+      <div class="note">${en.length} ${en.length === 1 ? 'registro' : 'registros'} · cargos ${[L_ ? L(L_) : '', U_ ? '$ ' + U_.toLocaleString('en-US', {minimumFractionDigits: 2}) : ''].filter(Boolean).join(' + ') || '—'}</div></div></div>`; }).join('');
+  return `<div class="bd pl-lst"><span class="eyebrow">Plásticos de esta tarjeta</span>${li}</div>`;
 }
 // tjCtasBanco: las cuentas que tienes en el mismo banco de la tarjeta, con su saldo (de dónde puedes pagarla).
 function tjCtasBanco(t) {
@@ -5798,6 +5813,7 @@ async function tjRegPeriodo(t, p) {
 const tjPerActual = () => { const P = S.tjPer; if (!P) return {}; const t = tjById(P.t); const p = t && tjPeriodos(t).find(x => x.corte === P.c); return {t, p}; };
 /* --- formulario de tarjeta --- */
 function abrirTjForm(id) {
+  S.tfRenov = false;
   const t = id ? tjById(id) : null; const extDe = !t && S.tjExtDe ? tjById(S.tjExtDe) : null; S.tjExtDe = null; const v = (k, d = '') => esc(t && t[k] != null ? String(t[k]) : extDe && ['banco', 'nombre', 'dia_corte', 'dia_pago', 'limite_usd', 'desde'].includes(k) && extDe[k] != null ? String(extDe[k]) : d);
   const titId = t ? t.titular || '' : extDe ? extDe.id : '';
   const usadas = new Map(); (S.tj || []).forEach(x => { if (x.id !== id) (x.cuentas || []).forEach(c => usadas.set(tjCta(c), x.banco + ' ' + x.nombre)); });
@@ -5824,6 +5840,7 @@ function abrirTjForm(id) {
         <label>Cuenta para registrar en $<select id="tfCtaU"><option value="">Automática</option>${(t ? t.cuentas || [] : []).map(c => `<option value="${esc(c)}" ${t && t.cta_usd === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></label>
         <div class="note" style="grid-column:1/-1">Una extensión no tiene corte ni pagos propios: usa los días y el límite de su titular, y sus gastos caen en el estado de cuenta de la titular. Los registros nuevos van a la cuenta "para registrar" de cada moneda (automática: la primera de esa moneda).</div>` : ''}
       </div>
+      ${t ? tjPlForm(t) : ''}
       <div><div class="row" style="justify-content:space-between;gap:8px;margin-bottom:6px;flex-wrap:nowrap"><span class="eyebrow">Cuentas de la app que forman la tarjeta</span><span class="note" id="tfCnt"></span></div>
         <input class="in" id="tfBus" type="search" placeholder="Buscar cuenta (ej.: 5312, BAC, TC)" autocomplete="off" style="max-width:none;margin-bottom:6px">
         <div class="tj-ctasel">${todas.map(c => `<label class="cr-ck ${usadas.has(c) ? 'muted' : ''}"><input type="checkbox" data-tfc value="${esc(c)}" ${mias.has(c) ? 'checked' : ''}> ${esc(c)} <span class="note">· ${cnt.get(c)}${usadas.has(c) ? ' · en ' + esc(usadas.get(c)) : ''}</span></label>`).join('')}</div></div>
@@ -5831,6 +5848,31 @@ function abrirTjForm(id) {
       <div class="row" style="justify-content:flex-end"><button class="btn ghost" data-act="cerrarModal">Cancelar</button><button class="btn pri" data-act="tjGuardar">${t ? 'Guardar cambios' : 'Crear tarjeta'}</button></div>
     </div></div></div>`;
   $('#tfBanco').focus({preventScroll: true});
+}
+function tjPlForm(t) {
+  const vs = tjVers(t); const col = tjPlCol();
+  const hist = vs.length > 1 ? [...vs].reverse().map((v, i) => `<div class="pl-h"><b>•••• ${esc(v.u4)}</b> <span class="note">${v.desde ? fFecha(v.desde) : 'inicio'} – ${v.hasta ? fFecha(v.hasta) : 'hoy'}${v.vence ? ' · vence ' + esc(v.vence) : ''}${v.motivo ? ' · ' + esc(PL_MOT[v.motivo] || v.motivo) : ''}</span>${i === 0 ? ' <button type="button" class="btn sm ghost" data-act="tjPlDeshacer" title="Volver al plástico anterior: quita esta renovación">Deshacer renovación</button>' : ''}</div>`).join('') : '';
+  return `<div class="pl-form"><div class="row" style="justify-content:space-between;gap:8px;flex-wrap:wrap"><span class="eyebrow">Plástico · renovaciones</span>
+      ${col ? `<button type="button" class="btn sm" data-act="tjPlRenovar" aria-expanded="${!!S.tfRenov}">↻ Renovar plástico</button>` : ''}</div>
+    ${col ? '' : '<div class="note neg">Para guardar las renovaciones corre primero en Supabase <b>plasticos.sql</b>.</div>'}
+    ${hist ? `<div class="pl-hist">${hist}</div>` : `<div class="note">Plástico vigente: •••• ${esc(t.ultimos4 || '—')}. Cuando el banco te lo cambie, usa <b>Renovar plástico</b>: el anterior queda guardado con sus registros.</div>`}
+    <div class="form pl-nuevo" ${S.tfRenov ? '' : 'hidden'}>
+      <label>Nuevos últimos 4 dígitos<input id="tfPlU4" inputmode="numeric" maxlength="4" placeholder="Ej.: 9123"></label>
+      <label>Activo desde<input id="tfPlDesde" type="date" value="${hoy()}"></label>
+      <label>Vence (MM/AA)<input id="tfPlVence" maxlength="5" placeholder="12/30"></label>
+      <label>Motivo<select id="tfPlMot">${Object.entries(PL_MOT).map(([k, l]) => `<option value="${k}">${l}</option>`).join('')}</select></label>
+      <div class="note" style="grid-column:1/-1">Los registros no se mueven: los anteriores a la fecha quedan con el plástico •••• ${esc(t.ultimos4 || '')} y los nuevos con el nuevo. Si el banco abrió cuentas nuevas para el nuevo plástico, márcalas abajo y deja también las anteriores para conservar su historial.</div>
+    </div></div>`;
+}
+// tjPlAplicar: arma la nueva lista de plásticos si se llenó la renovación (o null si no hay cambio).
+function tjPlAplicar(t, row) {
+  if (!S.tfRenov || !$('#tfPlU4')) return null; const u4 = $('#tfPlU4').value.replace(/\D/g, ''); if (!u4) return null;
+  if (u4.length !== 4) throw new Error('Los nuevos últimos 4 dígitos deben ser 4 números.');
+  const desde = $('#tfPlDesde').value || hoy(); const vs = tjVers(t).map(v => Object.assign({}, v)); delete vs[vs.length - 1].implicita;
+  const act = vs[vs.length - 1]; if (act.desde && desde <= act.desde) throw new Error('La fecha del nuevo plástico debe ser posterior al ' + fFecha(act.desde) + '.');
+  if (u4 === act.u4) throw new Error('Esos son los mismos dígitos del plástico vigente.');
+  act.u4 = act.u4 || row.ultimos4 || t.ultimos4 || ''; act.hasta = diaAntes(desde);
+  vs.push({u4, desde, hasta: null, vence: $('#tfPlVence').value.trim(), motivo: $('#tfPlMot').value}); row.ultimos4 = u4; return vs;
 }
 async function guardarTj() {
   const F = $('#tjF'); const id = F.dataset.id; const n = s => parseFloat(String($(s).value).replace(/[^0-9.]/g, ''));
@@ -5841,6 +5883,8 @@ async function guardarTj() {
     const ti = row.titular && tjById(row.titular); if (ti) Object.assign(row, {dia_corte: +ti.dia_corte, dia_pago: +ti.dia_pago, banco: row.banco || ti.banco, nombre: row.nombre || ti.nombre, limite_usd: null}); }
   if (!row.banco || !row.nombre) return toast('Escribe banco y nombre.'); if (!(row.dia_corte >= 1 && row.dia_corte <= 31) || !(row.dia_pago >= 1 && row.dia_pago <= 31)) return toast('Los días de corte y pago van del 1 al 31.');
   if (!row.cuentas.length) return toast('Elige al menos una cuenta de la app.');
+  if (id && tjPlCol()) { try { const pv = tjPlAplicar(tjById(id), row); if (pv) row.plasticos = pv; } catch (e) { return toast(e.message); } }
+  S.tfRenov = false;
   try {
     if (id) { const d = await q(sb.from('tarjetas').update(row).eq('id', id).select(), 'Tarjeta actualizada'); Object.assign(tjById(id), d && d[0] ? d[0] : row); }
     else { const nueva = Object.assign({id: crUid()}, row); const d = await q(sb.from('tarjetas').insert(nueva).select(), 'Tarjeta creada'); const r = d && d[0] ? d[0] : nueva; S.tj.push(r); S.tjSel = r.id; }
@@ -6574,6 +6618,16 @@ document.addEventListener('change', e => { const F = S.regF; if (!F || !F.rep) r
 const tjExts = tar => (S.tj || []).filter(x => x.titular === tar.id);
 const tjTit = t => t && t.titular ? (tjById(t.titular) || t) : t;
 const tjNomC = t => t ? `${t.banco || ''} ${t.nombre || ''}${t.ultimos4 ? ' ··' + t.ultimos4 : ''}`.trim() : '';
+/* Renovación de plásticos: cada tarjeta (titular o extensión) guarda en "plasticos" sus versiones {u4, desde, hasta, vence, motivo}.
+   La vigente es la que no tiene "hasta" (y coincide con ultimos4). Los registros no se mueven: cada uno pertenece al plástico
+   vigente en su fecha, así que el historial queda completo y separado por plástico. */
+const tjPlCol = () => (S.tj || []).some(t => t && 'plasticos' in t);
+function tjVers(t) { const l = Array.isArray(t && t.plasticos) ? t.plasticos.filter(x => x && x.u4) : [];
+  if (!l.length) return [{u4: t && t.ultimos4 || '', desde: t && t.desde || '', hasta: null, vence: '', motivo: '', implicita: true}];
+  return [...l].sort((a, b) => String(a.desde || '').localeCompare(String(b.desde || ''))); }
+const tjVerEn = (t, fecha) => { const l = tjVers(t); return l.find(v => (!v.desde || fecha >= v.desde) && (!v.hasta || fecha <= v.hasta)) || (fecha < (l[0].desde || '') ? l[0] : l[l.length - 1]); };
+const diaAntes = f => { const d = new Date(f + 'T12:00:00'); d.setDate(d.getDate() - 1); return d.toISOString().slice(0, 10); };
+const PL_MOT = {venc: 'Renovación por vencimiento', robo: 'Reposición por robo o extravío', dano: 'Reposición por daño', prod: 'Cambio de producto'};
 const tjNomPl = t => t && t.titular ? `Ext. ${t.persona || t.nombre || ''}${t.ultimos4 ? ' ··' + t.ultimos4 : ''}` : 'Titular' + (t && t.persona ? ' · ' + t.persona : '');
 function tjDeCuenta(n) { const c = tjCta(n); if (!c || !S.tj) return null; return S.tj.find(t => (t.cuentas || []).some(x => tjCta(x) === c)) || null; }
 // tjLedger: la cuenta de la app (o creada en la web) donde se registra lo nuevo de ese plástico en esa moneda.
@@ -6684,7 +6738,7 @@ function vTjMov(t, modo) {
       sum = `<div class="rc-sum"><div><span>Cargos</span><b class="num rc-r">${num(cg)}</b></div><div><span>Pagos</span><b class="num rc-d">${num(pa)}</b></div><div><span>Registros</span><b class="num">${l.length}</b></div><div><span>Saldo hoy</span><b class="num">${sNum(d.saldo)}</b></div></div>`; }
     const porDia = new Map(); l.forEach(f => { if (!porDia.has(f.t.fecha)) porDia.set(f.t.fecha, []); porDia.get(f.t.fecha).push(f); }); const rev = ctaTrasRev();
     const fila = f => { const x = f.t; const tras = tjEsTras(x); const pp = plF(f);
-      const izq = (tras ? (f.lado === 'd' ? 'Pago / abono' : 'Transferencia') : `${esc(catG(x.cat))}${x.sub ? '<br>' + esc(subG(x.cat, x.sub)) : ''}`) + `<br><span class="tjm-pl ${pp ? 'ext' : ''}">${pp ? esc(tjNomPl(pp)) : 'Titular'}</span>`;
+      const izq = (tras ? (f.lado === 'd' ? 'Pago / abono' : 'Transferencia') : `${esc(catG(x.cat))}${x.sub ? '<br>' + esc(subG(x.cat, x.sub)) : ''}`) + `<br><span class="tjm-pl ${pp ? 'ext' : ''}">${pp ? esc(tjNomPl(pp).replace(/ ··\d+$/, '')) : 'Titular'}${(() => { const o = pp || t; const vs = tjVers(o); if (vs.length < 2) return ''; const v = tjVerEn(o, x.fecha); return ` <span class="tjm-u4 ${v.hasta ? 'viejo' : ''}" title="${v.hasta ? 'Plástico anterior' : 'Plástico vigente'}">··${esc(v.u4)}</span>`; })()}</span>`;
       const tit = (x.nota ? notaG(x.cat, x.sub, x.nota) : '') || (tras ? (f.lado === 'd' ? 'Pago a la tarjeta' : 'Traslado') : subG(x.cat, x.sub) || catG(x.cat) || 'Registro');
       let lin2 = esc(tjCta(x.cuenta)); if (tras) { const o = (rev.get(x.id) || {}).otra || tjDestino(x) || '¿?'; lin2 = ctaSigno(x) < 0 ? `${esc(tjCta(x.cuenta))} → ${esc(o)}` : `${esc(o)} → ${esc(tjCta(x.cuenta))}`; }
       return `<div class="rc-it ${S.selCtx === 'tj' && ctaSel().has(x.id) ? 'rc-sel' : ''}" data-act="ctaMov" data-id="${esc(x.id)}" role="button" tabindex="0"><div class="rc-c">${izq}</div><div class="rc-m"><div class="rc-t"><b>${esc(tit)}</b>${x.det ? ' <span>' + esc(x.det) + '</span>' : ''}</div><div class="rc-s">${hora12(x.hora || (trasX(x) || [])[2] || '')} ${lin2}${x.fecha > hoyD ? ' · <span class="chip warn">programado</span>' : ''}${f.lado === 'd' && pagoDe.get(x.id) ? ` · <span class="tjm-ap">paga corte ${tjNom(pagoDe.get(x.id))}</span>` : ''}</div></div>
@@ -7851,6 +7905,12 @@ document.addEventListener('click', async e => {
   if (act === 'ctaTab') { S.ctaTab = b.dataset.v; const h = S.ctaTab === 'tc' ? '#tarjetas' : S.ctaTab === 'pre' ? '#creditos' : '#cuentas'; if (location.hash !== h) history.replaceState(null, '', h); render(); return window.scrollTo(0, 0); }
   if (act === 'ctaVerOc') { S.ctaVerOc = !S.ctaVerOc; return render(); }
   if (act === 'ctaOrdenar') { S.ctaOrdenar = !S.ctaOrdenar; return render(); }
+  if (act === 'tjPlRenovar') { S.tfRenov = !S.tfRenov; const n = $('.pl-nuevo'); if (n) n.hidden = !S.tfRenov; b.setAttribute('aria-expanded', String(S.tfRenov)); if (S.tfRenov) { const u = $('#tfPlU4'); u && u.focus(); } return; }
+  if (act === 'tjPlDeshacer') { const F = $('#tjF'); const t = F && tjById(F.dataset.id); if (!t) return; const vs = tjVers(t).map(v => Object.assign({}, v)); if (vs.length < 2) return;
+    if (S.confirmPl !== t.id) { S.confirmPl = t.id; b.textContent = '¿Quitar la renovación? Sí'; b.classList.add('danger'); setTimeout(() => { if (S.confirmPl === t.id) S.confirmPl = null; }, 5000); return; }
+    S.confirmPl = null; vs.pop(); const ant = vs[vs.length - 1]; ant.hasta = null; const ch = {plasticos: vs.length > 1 ? vs : [], ultimos4: ant.u4 || t.ultimos4};
+    try { await q(sb.from('tarjetas').update(ch).eq('id', t.id), 'Renovación quitada: vuelve el plástico •••• ' + ch.ultimos4); Object.assign(t, ch); } catch (e) { return; }
+    abrirTjForm(t.id); if (S.tjFicha) pintarTjFicha(true); return; }
   if (act === 'ctaAgr') { S.ctaAgrV = b.dataset.v; try { localStorage.setItem('cg_ctaAgr', S.ctaAgrV); } catch (e) {} return render(); }
   if (act === 'ctaNuevoReg') { const n = S.ctaFicha; if (!n) return; const m = document.querySelector('.cta-modal'); S.ctaScroll = m ? m.scrollTop : 0; S.regVolverCta = n;
     abrirRegForm(); const F = S.regF; const fe = b.dataset.f; F.cuenta = n; if (fe) { F.fecha = fe; if (fe !== hoy()) F.hora = ''; }
