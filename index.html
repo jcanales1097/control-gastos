@@ -889,7 +889,7 @@ body.cta-abierta{overflow:hidden}
 .cta-cerr .cta-chev{transform:rotate(0)}.cta-cerr .cta-gh{border-bottom:0}
 @media (hover:hover){.cta-gh[data-act]:hover{filter:brightness(.97)}}
 .cta-colbar{justify-content:flex-end;margin-bottom:-6px;gap:8px;flex-wrap:wrap}.cta-agr{display:inline-flex;gap:2px;padding:3px;border-radius:18px;background:var(--glass);border:1px solid var(--glass-line);margin-right:auto}.cta-agr button{border:0;background:transparent;color:var(--muted);font:600 12.5px inherit;font-family:inherit;padding:6px 14px;border-radius:15px;cursor:pointer;transition:background .2s var(--ease-ios),color .2s}.cta-agr button.on{background:var(--panel);color:var(--fg);box-shadow:0 2px 8px rgba(0,0,0,.14)}
-.cta-bco{font-weight:600;color:var(--azul)}
+.cta-bco{font-weight:600;color:var(--azul)}.ct-nomw{display:flex;align-items:center;gap:6px}.ct-nomw .in{flex:1;min-width:0}.ct-cod{font-family:var(--mono,ui-monospace,monospace);font-weight:700;padding:6px 8px;border-radius:8px;background:var(--soft,#E3EDF9);color:var(--azul);white-space:nowrap}
 .rg-vl{display:grid;gap:8px}.vl-l{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.vl-l>select{flex:1 1 130px;min-width:0}.vl-l>.vl-c{flex:1.4 1 160px}.vl-l>.vl-v{flex:0 0 112px;margin-left:auto}.vl-l+.vl-l{border-top:1px solid var(--line);padding-top:8px}.vl-l>.vl-n,.vl-l>.vl-x{flex:none}
 .vl-n{width:22px;height:22px;border-radius:11px;display:grid;place-items:center;font-size:12px;font-weight:700;background:var(--soft,#E3EDF9);color:var(--azul)}.vl-v{text-align:right}.rg-vdiv{justify-self:start;margin-top:2px}
 @media (max-width:620px){.vl-l{padding-left:28px;position:relative}.vl-l>.vl-n{position:absolute;left:0;top:8px}.vl-l>.vl-c{flex:1 1 calc(100% - 40px)}.vl-l>select:not(.vl-c){flex:1 1 40%}.vl-l>.vl-v{flex:1 1 40%}}
@@ -7302,11 +7302,22 @@ const catAj = c => S.catAj && S.catAj.get(String(c || '').trim());
 // Catálogo (tabla categorias) en 3 niveles: Grupal (categoría de la app) → Subgrupal (subcategoría) → Detalle (nota).
 // Mapas del nombre que se muestra por cada nombre de la app, y de lo desactivado.
 let _catNom = new Map(), _subNom = new Map(), _notaNom = new Map(), _catInact = new Set();
+// catK: con qué nombre la guardan los registros: el de enlace (app_nombre) o, si no tiene, su nombre. Al renombrar se congela en app_nombre.
+const catK = r => r.app_nombre || r.nombre;
+// Numeración automática: "1.", "1.1.", "1.1.1." al frente del nombre; solo la descripción se edita.
+const catCod = n => { const m = String(n || '').match(/^((?:\d+\.)+)\s*(.*)$/); return m ? {cod: m[1], desc: m[2]} : {cod: '', desc: String(n || '')}; };
+function catSigCod(padre, hermanos) {
+  const cods = hermanos.map(h => catCod(h.nombre).cod).filter(Boolean);
+  let pre; if (padre) { pre = catCod(padre.nombre).cod; if (!pre) return ''; }
+  else { const cnt = new Map(); cods.forEach(c => { const p0 = c.replace(/\d+\.$/, ''); cnt.set(p0, (cnt.get(p0) || 0) + 1); }); pre = [...cnt].sort((a, b) => b[1] - a[1])[0]; pre = pre ? pre[0] : ''; }
+  const nums = cods.filter(c => c.startsWith(pre) && c.slice(pre.length).match(/^\d+\.$/)).map(c => parseInt(c.slice(pre.length), 10));
+  return pre + ((nums.length ? Math.max(...nums) : 0) + 1) + '.';
+}
 function catMapas() { _catNom = new Map(); _subNom = new Map(); _notaNom = new Map(); _catInact = new Set(); const rows = S.cats || []; const byId = new Map(rows.map(r => [r.id, r]));
   const ruta = r => { const l = []; let x = r; while (x) { l.unshift(x); x = x.padre ? byId.get(x.padre) : null; } return l; };
-  rows.forEach(r => { const l = ruta(r); if (l.some(x => !x.app_nombre)) return; const k = l.map(x => x.app_nombre).join('|');
-    if (r.nombre && r.nombre !== r.app_nombre) (l.length === 1 ? _catNom : l.length === 2 ? _subNom : _notaNom).set(k, r.nombre);
-    if (l.length === 1 && r.activa === false) _catInact.add(r.app_nombre); }); }
+  rows.forEach(r => { const l = ruta(r); const k = l.map(catK).join('|');
+    if (r.nombre && r.nombre !== catK(r)) (l.length === 1 ? _catNom : l.length === 2 ? _subNom : _notaNom).set(k, r.nombre);
+    if (l.length === 1 && r.activa === false) _catInact.add(catK(r)); }); }
 const catNom = c => _catNom.get(c) || c;
 const subG = (c, sb2) => _subNom.get(String(c || '').trim() + '|' + String(sb2 || '').trim()) || sb2 || '';
 const notaG = (c, sb2, n) => _notaNom.get([c, sb2, n].map(x => String(x || '').trim()).join('|')) || n || '';
@@ -7950,14 +7961,35 @@ function catArbol(tipo) {
   const rows = (S.cats || []).filter(r => r.tipo === tipo);
   const hijos = (padreRow, u, nivel) => { const l = []; const usados = new Set();
     const sus = rows.filter(r => padreRow ? r.padre === padreRow.id : nivel === 1 && !r.padre);
-  const prim = new Map(); const peso = r => (r.origen !== 'web' ? 2 : 0) + (r.validada ? 1 : 0);
-  sus.forEach(r => { if (!r.app_nombre) return; const o = prim.get(r.app_nombre); if (!o || peso(r) > peso(o)) prim.set(r.app_nombre, r); });
-  sus.forEach(r => { const dup = !!(r.app_nombre && prim.get(r.app_nombre) !== r); if (r.app_nombre && !dup) usados.add(r.app_nombre);
-    l.push({row: r, app: dup ? '' : r.app_nombre || '', nombre: r.nombre, u: !dup && u && r.app_nombre ? u.get(r.app_nombre) || null : null, nivel, dup}); });
+  const prim = new Map(); const peso = r => (r.app_nombre ? 2 : 0) + (r.origen !== 'web' ? 1 : 0);
+  sus.forEach(r => { const o = prim.get(catK(r)); if (!o || peso(r) > peso(o)) prim.set(catK(r), r); });
+  sus.forEach(r => { const dup = prim.get(catK(r)) !== r; if (!dup) usados.add(catK(r));
+    l.push({row: r, app: dup ? '' : catK(r), nombre: r.nombre, u: !dup && u ? u.get(catK(r)) || null : null, nivel, dup}); });
     if (u) for (const [app, x] of u) if (!usados.has(app)) l.push({row: null, app, nombre: app, u: x, nivel});
     l.forEach(nd => { nd.key = nd.app ? 'a:' + nd.app : 'r:' + nd.row.id;   /* llave estable: no cambia al guardar la fila */ nd.hijos = nivel < 3 ? hijos(nd.row, nd.u ? nd.u.ch : null, nivel + 1) : []; });
     return l.sort(porOrden); };
   return hijos(null, uso, 1);
+}
+// catFusionar: une las filas repetidas del catálogo (mismo nombre de enlace bajo el mismo padre): pasa los hijos a la que queda y borra la otra.
+async function catFusionar() {
+  if (!S.cats || !esAdmin() || S._catFusEn) return 0; S._catFusEn = true; let n = 0;
+  try { for (let vuelta = 0; vuelta < 6; vuelta++) { const grupos = new Map();
+      S.cats.forEach(r => { const k = r.tipo + '|' + (r.padre || '') + '|' + catK(r).toUpperCase(); if (!grupos.has(k)) grupos.set(k, []); grupos.get(k).push(r); });
+      const reps = [...grupos.values()].filter(g => g.length > 1); if (!reps.length) break;
+      for (const g of reps) { const peso = r => (r.app_nombre ? 4 : 0) + (r.origen !== 'web' ? 2 : 0) + (S.cats.some(x => x.padre === r.id) ? 1 : 0);
+        g.sort((a, b) => peso(b) - peso(a)); const queda = g[0];
+        for (const otra of g.slice(1)) { const hijos = S.cats.filter(x => x.padre === otra.id);
+          if (hijos.length) { await q(sb.from('categorias').update({padre: queda.id}).in('id', hijos.map(x => x.id))); hijos.forEach(x => x.padre = queda.id); }
+          if (otra.activa !== false && queda.activa === false) { await q(sb.from('categorias').update({activa: true}).eq('id', queda.id)); queda.activa = true; }
+          await q(sb.from('categorias').delete().eq('id', otra.id)); S.cats = S.cats.filter(x => x.id !== otra.id); n++; } } }
+  } catch (e) {} finally { S._catFusEn = false; }
+  if (n) { catMapas(); derive(); render(); toast(`Catálogo: se unieron ${n} ${n === 1 ? 'elemento repetido' : 'elementos repetidos'}`); }
+  return n;
+}
+// catRecodificar: cambia el número de un elemento y de todo lo que tiene debajo (los registros no cambian: su enlace queda congelado).
+async function catRecodificar(tipo, ruta, viejo, nuevo) {
+  const nd = ruta[ruta.length - 1]; const rutas = [ruta, ...catPlano(nd.hijos, ruta)];
+  for (const r of rutas) { const x = r[r.length - 1]; if (!x.nombre.startsWith(viejo)) continue; await catGuardarRuta(tipo, r, {nombre: nuevo + x.nombre.slice(viejo.length)}); x.nombre = nuevo + x.nombre.slice(viejo.length); }
 }
 // catRuta: los nodos desde el Grupal hasta el buscado, a partir de sus llaves.
 function catRuta(tipo, keys) { const out = []; let l = catArbol(tipo); for (const k of keys) { const nd = l.find(x => x.key === k); if (!nd) return null; out.push(nd); l = nd.hijos; } return out; }
@@ -7965,27 +7997,29 @@ function catRuta(tipo, keys) { const out = []; let l = catArbol(tipo); for (cons
 async function catGuardarRuta(tipo, ruta, campos) {
   if (!S.cats) return toast('Primero corre en Supabase el SQL de la fase 2 (fase2.sql).');
   let padre = null;
-  for (const x of ruta) { if (!x.row) { const row = {id: crUid(), tipo, padre: padre ? padre.id : null, nombre: x.nombre, app_nombre: x.app || null, orden: 0, activa: true, origen: 'app', validada: false};
+  for (const x of ruta) { if (!x.row) { const row = {id: crUid(), tipo, padre: padre ? padre.id : null, nombre: x.nombre, app_nombre: x.app || null, orden: 0, activa: true, origen: 'app', validada: true};
       const d = await q(sb.from('categorias').insert(row).select()); x.row = d && d[0] ? d[0] : row; S.cats.push(x.row); } padre = x.row; }
   const obj = ruta[ruta.length - 1].row;
+  if (campos && campos.nombre && campos.nombre !== obj.nombre && !obj.app_nombre && !('app_nombre' in campos)) campos = Object.assign({app_nombre: obj.nombre}, campos);   // los registros siguen encontrándola
   if (campos && Object.keys(campos).length) { const d = await q(sb.from('categorias').update(campos).eq('id', obj.id).select()); Object.assign(obj, d && d[0] ? d[0] : campos); }
   catMapas(); return obj;
 }
 // catPlano: el árbol en filas (para la lista, la búsqueda y el Excel).
 function catPlano(nodos, padres = []) { const out = []; nodos.forEach(nd => { const r = [...padres, nd]; out.push(r); out.push(...catPlano(nd.hijos, r)); }); return out; }
 function vCtaCats() {
+  if (!S._catFus && S.cats && esAdmin()) { S._catFus = true; setTimeout(() => catFusionar(), 0); }
   const tipo = S.catTipo === 'i' ? 'ingreso' : 'gasto'; const arbol = catArbol(tipo); const plano = catPlano(arbol); const qq = (S.catQ || '').trim().toUpperCase();
   const llave = r => r.map(x => x.key).join('›'); const exp = S.catExp || (S.catExp = new Set()); const edit = S.catEdit || '';
   // búsqueda: se ven las coincidencias y sus padres, abiertos
   let vis; if (qq) { const ok = new Set(); plano.forEach(r => { const nd = r[r.length - 1]; if ((nd.nombre + ' ' + nd.app).toUpperCase().includes(qq)) r.forEach((x, i) => ok.add(llave(r.slice(0, i + 1)))); }); vis = plano.filter(r => ok.has(llave(r))); }
   else vis = plano.filter(r => r.slice(0, -1).every((x, i) => S.catExpTodo || exp.has(llave(r.slice(0, i + 1)))));
   const ctrls = familiares(); const vaA = c => ctrls.filter(x => (x.categorias || []).some(p => p && c.startsWith(p)));
-  const porVal = plano.filter(r => !(r[r.length - 1].row && r[r.length - 1].row.validada)).length;
+  const sinNum = plano.filter(r => { const nd = r[r.length - 1]; return !catCod(nd.nombre).cod && (r.length === 1 || catCod(r[r.length - 2].nombre).cod); }).length;
   const nombresG = arbol.filter(nd => nd.app && nd.u).map(nd => nd.app);
   const ib = (ico, tit, act, k, extra, dis) => icoBtn(ico, tit, act, '', extra).replace(`data-act="${act}"`, `data-act="${act}" data-k="${esc(k)}"${dis ? ' disabled' : ''}`);
   const filas = vis.map(r => { const nd = r[r.length - 1]; const k = llave(r); const hermanos = r.length === 1 ? arbol : r[r.length - 2].hijos; const i = hermanos.indexOf(nd);
     const abierta = qq || S.catExpTodo || exp.has(k); const act = !(nd.row && nd.row.activa === false); const web = nd.row && nd.row.origen === 'web';
-    const chips = `${web ? '<span class="chip">creada aquí</span>' : '<span class="chip">de la app</span>'}${nd.row && nd.row.validada ? '' : ' <span class="chip warn">por validar</span>'}${act ? '' : ' <span class="chip bad">desactivada</span>'}${nd.dup ? ' <span class="chip bad">duplicada · sin registros</span>' : ''}`;
+    const chips = `${web ? '<span class="chip">creada aquí</span>' : '<span class="chip">de la app</span>'}${act ? '' : ' <span class="chip bad">desactivada</span>'}${nd.dup ? ' <span class="chip bad">duplicada · sin registros</span>' : ''}`;
     const c = r[0].app; const a = nd.nivel === 1 && c ? catAj(c) || {} : {};
     let panel = '';
     if (edit === k && S.catPostSus && S.catPostSus.k === k) { const ps = S.catPostSus;   // recién sustituida: ¿se elimina del catálogo?
@@ -7995,11 +8029,12 @@ function vCtaCats() {
           <div class="ct-edb"><span style="flex:1"></span><button class="btn sm ghost" data-act="catEditar" data-k="">Dejarla</button><button class="btn sm danger" data-act="catBorrar" data-k="${esc(k)}" data-ya="1">Sí, eliminar</button></div>`}</div>`; }
     else if (edit === k) { const van = nd.nivel === 1 && c ? vaA(c) : [];
       const padres = nd.nivel === 1 ? [] : catPlano(arbol).filter(pr => pr.length === nd.nivel - 1);
-      panel = `<div class="ct-ed"><label>Nombre<input class="in" id="ctNom" value="${esc(nd.nombre)}"></label>
+      const cc = catCod(nd.nombre);
+      panel = `<div class="ct-ed"><label>Descripción<span class="ct-nomw">${cc.cod ? `<span class="ct-cod" title="Número asignado por el sistema">${esc(cc.cod)}</span>` : ''}<input class="in" id="ctNom" data-cod="${esc(cc.cod)}" value="${esc(cc.desc)}"></span></label>
         ${nd.nivel > 1 && web && !nd.u ? `<label>${CAT_NIV[nd.nivel - 1]} (padre)<select class="in" id="ctPadre">${padres.map(pr => `<option value="${esc(llave(pr))}" ${llave(pr) === llave(r.slice(0, -1)) ? 'selected' : ''}>${esc(pr.map(x => x.nombre).join(' › '))}</option>`).join('')}</select></label>` : ''}
         ${nd.nivel === 1 && c ? `<label>Unir con<select class="in" data-catr-f="${esc(c)}" id="ctUnir"><option value="">—</option>${nombresG.filter(x => x !== c).map(x => `<option value="${esc(x)}" ${a.grupo === x ? 'selected' : ''}>${esc(catNom(x))}</option>`).join('')}</select></label>` : ''}
         ${nd.nivel === 1 && c && tipo === 'gasto' ? `<div class="ct-ctl"><span class="note">Va al control</span>${van.map(x => { const exact = (x.categorias || []).includes(c); return `<span class="chip"><span class="dot ${colorClass(x)}"></span>${esc(x.corto || x.nombre)}${exact ? ` <button class="cta-chx" data-act="catQuitarCtl" data-ctl="${esc(x.id)}" data-c="${esc(c)}" aria-label="Quitar">×</button>` : ''}</span>`; }).join('')}${ctrls.filter(x => !van.includes(x)).length ? `<select class="in cta-add" data-catctl="${esc(c)}" aria-label="Agregar a un control"><option value="">+ control</option>${ctrls.filter(x => !van.includes(x)).map(x => `<option value="${esc(x.id)}">${esc(x.corto || x.nombre)}</option>`).join('')}</select>` : ''}</div>` : ''}
-        ${nd.app && nd.nombre !== nd.app ? `<div class="note">En la app se llama “${esc(nd.app)}”.</div>` : ''}
+        ${nd.app && nd.nombre !== nd.app ? `<div class="note">Los registros la guardan como “${esc(nd.app)}”; se muestra con el nombre nuevo.</div>` : ''}
         <div class="ct-sus"><label>Sustituir por<select class="in" id="ctSus"><option value="">— elige el destino —</option>${plano.filter(pr => { const kk = llave(pr); return kk !== k && !kk.startsWith(k + '›'); }).map(pr => `<option value="${esc(llave(pr))}">${'· '.repeat(pr.length - 1)}N${pr.length} ${esc(pr.map(x => x.nombre).join(' › '))}</option>`).join('')}</select></label>
           <button class="btn sm" data-act="catSustituir" data-k="${esc(k)}">Sustituir</button><span class="note">Pasa sus ${nd.u ? nd.u.n : 0} registros al destino${nd.nivel < 3 ? ', con lo que tengan debajo' : ''}. Luego podrás eliminar esta si queda sin registros.</span></div>
         <div class="ct-mov"><span class="note">Orden</span>${ib('arriba', 'Subir', 'catMover', k, '', !i)}${ib('abajo', 'Bajar', 'catMover', k, 'ct-dn', i === hermanos.length - 1)}</div>
@@ -8015,13 +8050,15 @@ function vCtaCats() {
   const pSel = S.catPadre || ''; const nivelNuevo = pSel ? pSel.split('›').length + 1 : 1;
   const form = `<div class="panel ct-form ${S.catForm ? '' : 'ct-cerrado'}"><button class="ct-fhd" data-act="catForm" aria-expanded="${!!S.catForm}"><b>Nuevo elemento</b><span class="note">${CAT_NIV[nivelNuevo]} de ${tipo === 'gasto' ? 'gastos' : 'ingresos'}</span><span class="ct-fx">${S.catForm ? '▴' : '▾'}</span></button>
     ${S.catForm ? `<div class="bd ct-fbd"><label>Padre<select class="in" id="catPadre">${padresForm.map(([v, t]) => `<option value="${esc(v)}" ${v === pSel ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label>
-      <label>Nombre<input class="in" id="catNuevoNom" placeholder="${nivelNuevo === 1 ? 'ej. 9. Mascotas' : nivelNuevo === 2 ? 'ej. 9.1. Veterinario' : 'ej. Vacunas'}" autocomplete="off"></label>
+      ${(() => { const pr = pSel ? catRuta(tipo, pSel.split('›')) : []; const cod = pr === null ? '' : catSigCod(pr.length ? pr[pr.length - 1] : null, pr.length ? pr[pr.length - 1].hijos : arbol);
+        return `<label>Número<input class="in" value="${esc(cod || 'sin número (su padre no tiene)')}" disabled title="Lo asigna el sistema: el siguiente correlativo"></label>
+      <label>Descripción<input class="in" id="catNuevoNom" placeholder="${nivelNuevo === 1 ? 'ej. Mascotas' : nivelNuevo === 2 ? 'ej. Veterinario' : 'ej. Vacunas'}" autocomplete="off"></label>`; })()}
       <label>Nivel<input class="in" value="Nivel ${nivelNuevo} · ${CAT_NIV[nivelNuevo]}" disabled></label>
       <button class="btn pri" data-act="catCrear">Guardar</button></div>` : ''}</div>`;
   return `<div class="row cta-adbar"><div class="tj-tabs cta-ctabs">${[['g', 'Gastos'], ['i', 'Ingresos']].map(([v, t]) => `<button class="tj-tab ${(S.catTipo === 'i' ? 'i' : 'g') === v ? 'on' : ''}" data-act="catTipo" data-v="${v}">${t}</button>`).join('')}</div></div>
     ${S.cats === null ? '<div class="tj-aviso">Para administrar el catálogo corre en Supabase el SQL de la fase 2 (fase2.sql).</div>' : ''}
     ${form}
-    ${porVal ? `<div class="tj-aviso ct-val"><span><b>${porVal}</b> por validar: lo que llegó de la app está vigente tal como llegó hasta que lo valides.</span><button class="btn sm pri" data-act="catValidarTodo">Validar ${tipo === 'gasto' ? 'gastos' : 'ingresos'}</button></div>` : ''}
+    ${sinNum ? `<div class="tj-aviso ct-val"><span><b>${sinNum}</b> ${sinNum === 1 ? 'elemento no tiene' : 'elementos no tienen'} número. El sistema puede asignarles el siguiente correlativo (los registros no cambian).</span><button class="btn sm ${S.catNumConf ? 'danger' : 'pri'}" data-act="catNumerar">${S.catNumConf ? '¿Numerar? Sí' : 'Numerar'}</button></div>` : ''}
     <div class="panel ct-lst"><div class="ct-bar"><input type="search" class="in" id="catQ" placeholder="Buscar en los 3 niveles" value="${esc(S.catQ || '')}">
         <button class="btn sm ghost" data-act="catExpTodo">${S.catExpTodo ? 'Contraer todo' : 'Expandir todo'}</button>${icoBtn('bajarxl', 'Exportar a Excel', 'catExcel')}</div>
       <div class="ct-hd" aria-hidden="true"><span></span><span>Nombre · nivel</span><span>Acciones</span></div>
@@ -8057,19 +8094,32 @@ async function catAccion(b) {
   if (act === 'catAbrir') { const e = S.catExp || (S.catExp = new Set()); if (S.catExpTodo) { S.catExpTodo = false; catPlano(catArbol(tipo)).forEach(r => e.add(r.map(x => x.key).join('›'))); } e.has(k) ? e.delete(k) : e.add(k); return render(); }
   if (act === 'catEditar') { S.catEdit = S.catEdit === k ? '' : k; S.catConfBorrar = null; S.catPostSus = null; render(); const n = $('#ctNom'); if (n) n.focus({preventScroll: true}); return; }
   if (act === 'catNuevoEn') { S.catForm = true; S.catPadre = k; render(); const n = $('#catNuevoNom'); if (n) { n.scrollIntoView({block: 'center'}); n.focus(); } return; }
-  if (act === 'catEdOk') { const ruta = catRuta(tipo, keys); if (!ruta) return; const nd = ruta[ruta.length - 1]; const nom = ($('#ctNom').value || '').trim(); if (!nom) return toast('Escribe el nombre.');
-    const campos = {nombre: nom}; const ps = $('#ctPadre');
-    try { if (ps && ps.value !== keys.slice(0, -1).join('›')) { const pr = catRuta(tipo, ps.value.split('›')); const prow = await catGuardarRuta(tipo, pr, null); campos.padre = prow.id; }
+  if (act === 'catEdOk') { const ruta = catRuta(tipo, keys); if (!ruta) return; const nd = ruta[ruta.length - 1]; const desc = ($('#ctNom').value || '').trim().replace(/^((?:\d+\.)+)\s*/, ''); if (!desc) return toast('Escribe la descripción.');
+    let cod = $('#ctNom').dataset.cod || ''; const ps = $('#ctPadre'); const campos = {};
+    try { if (ps && ps.value !== keys.slice(0, -1).join('›')) { const pr = catRuta(tipo, ps.value.split('›')); const prow = await catGuardarRuta(tipo, pr, null); campos.padre = prow.id;
+        const nc = catSigCod(pr[pr.length - 1], pr[pr.length - 1].hijos); if (cod && nc) { await catRecodificar(tipo, ruta, cod, nc); cod = nc; } }
+      campos.nombre = (cod ? cod + ' ' : '') + desc;
       await catGuardarRuta(tipo, ruta, campos); const u = $('#ctUnir'); if (u && nd.nivel === 1 && nd.app) { const g = u.value; if (((catAj(nd.app) || {}).grupo || '') !== g) await catGuardar(nd.app, {grupo: g}); }
       S.catEdit = ''; toast('Guardado'); } catch (e) {} return render(); }
   if (act === 'catActiva') { const ruta = catRuta(tipo, keys); if (!ruta) return; const nd = ruta[ruta.length - 1]; const ahora = !(nd.row && nd.row.activa === false);
     try { await catGuardarRuta(tipo, ruta, {activa: !ahora}); toast(ahora ? 'Desactivado: ya no sale en filtros ni en registros nuevos' : 'Activado'); } catch (e) {} return render(); }
   if (act === 'catMover') { const ruta = catRuta(tipo, keys); if (!ruta) return; const nd = ruta[ruta.length - 1]; const padres = ruta.slice(0, -1); const lista = padres.length ? padres[padres.length - 1].hijos : catArbol(tipo);
-    const i = lista.findIndex(x => x.key === nd.key); const j = i + (b.classList.contains('ct-dn') ? 1 : -1); if (j < 0 || j >= lista.length) return; [lista[i], lista[j]] = [lista[j], lista[i]];
-    try { for (let n = 0; n < lista.length; n++) await catGuardarRuta(tipo, [...padres, lista[n]], {orden: (n + 1) * 10}); } catch (e) {} return render(); }
-  if (act === 'catCrear') { if (!S.cats) return toast('Primero corre en Supabase el SQL de la fase 2 (fase2.sql).'); const nom = ($('#catNuevoNom').value || '').trim(); if (!nom) { toast('Escribe el nombre.'); return $('#catNuevoNom').focus(); }
+    const i = lista.findIndex(x => x.key === nd.key); const j = i + (b.classList.contains('ct-dn') ? 1 : -1); if (j < 0 || j >= lista.length) return; const otro = lista[j]; [lista[i], lista[j]] = [lista[j], lista[i]];
+    try { for (let n = 0; n < lista.length; n++) await catGuardarRuta(tipo, [...padres, lista[n]], {orden: (n + 1) * 10});
+      // los números siguen el orden: se intercambian (con todo lo de abajo)
+      const ca = catCod(nd.nombre).cod, cb = catCod(otro.nombre).cod;
+      if (ca && cb && ca.split('.').length === cb.split('.').length) { await catRecodificar(tipo, [...padres, nd], ca, cb); await catRecodificar(tipo, [...padres, otro], cb, ca); } } catch (e) {} return render(); }
+  if (act === 'catNumerar') { if (!S.catNumConf) { S.catNumConf = true; setTimeout(() => { if (S.catNumConf) { S.catNumConf = false; render(); } }, 5000); return render(); } S.catNumConf = false;
+    let n = 0; toast('Numerando…');
+    try { const recorrer = async (lista, padre, padres) => { for (const nd of lista) { const r = [...padres, nd];
+          if (!catCod(nd.nombre).cod && (!padre || catCod(padre.nombre).cod)) { const c = catSigCod(padre, lista); if (c) { await catGuardarRuta(tipo, r, {nombre: c + ' ' + nd.nombre.trim()}); nd.nombre = c + ' ' + nd.nombre.trim(); n++; } }
+          await recorrer(nd.hijos, nd, r); } };
+      await recorrer(catArbol(tipo), null, []); toast(`${n} numerados`); } catch (e) {} derive(); return render(); }
+  if (act === 'catCrear') { if (!S.cats) return toast('Primero corre en Supabase el SQL de la fase 2 (fase2.sql).'); const desc = ($('#catNuevoNom').value || '').trim().replace(/^((?:\d+\.)+)\s*/, ''); if (!desc) { toast('Escribe la descripción.'); return $('#catNuevoNom').focus(); }
     const pk = $('#catPadre').value; const pr = pk ? catRuta(tipo, pk.split('›')) : []; const hermanos = pr.length ? pr[pr.length - 1].hijos : catArbol(tipo);
-    if (hermanos.some(x => x.nombre.toUpperCase() === nom.toUpperCase())) return toast('Ya existe con ese nombre en el mismo lugar.');
+    if (hermanos.some(x => catCod(x.nombre).desc.toUpperCase() === desc.toUpperCase())) return toast('Ya existe con esa descripción en el mismo lugar.');
+    const cod = catSigCod(pr.length ? pr[pr.length - 1] : null, hermanos); const nom = (cod ? cod + ' ' : '') + desc;
+    if (S.cats.some(r => r.tipo === tipo && catK(r).toUpperCase() === nom.toUpperCase() && (r.padre || null) === (pr.length && pr[pr.length - 1].row ? pr[pr.length - 1].row.id : null))) return toast('Ya existe ese número en el mismo lugar.');
     try { const prow = pr.length ? await catGuardarRuta(tipo, pr, null) : null; const hs = hermanos.map(x => x.row ? +x.row.orden || 0 : 0);
       const row = {id: crUid(), tipo, padre: prow ? prow.id : null, nombre: nom, app_nombre: null, orden: Math.max(0, ...hs) ? Math.max(...hs) + 10 : 0, activa: true, origen: 'web', validada: true};
       const d = await q(sb.from('categorias').insert(row).select(), CAT_NIV[pr.length + 1] + ' creado'); S.cats.push(d && d[0] ? d[0] : row); catMapas();
