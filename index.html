@@ -903,7 +903,7 @@ body.cta-abierta{overflow:hidden}
 .tj-plastic.sm{width:30px;height:20px;flex:none;margin-top:2px}.tj-plastic.viejo{filter:grayscale(1);opacity:.6}
 .tjm-u4{font-family:var(--mono,ui-monospace,monospace);font-weight:600}.tjm-u4.viejo{color:var(--muted)}.pr-del{display:flex;justify-content:flex-end;align-items:center;gap:8px;padding:0 14px 10px;margin-top:-4px;border-bottom:1px solid var(--line)}
 .deb-bar{height:4px;border-radius:2px;background:var(--line);margin:6px 0 4px;max-width:260px;overflow:hidden}.deb-bar i{display:block;height:100%;border-radius:2px;background:var(--bad);transition:width .5s var(--ease-ios)}
-.cta-gt .note{font-family:var(--font, inherit);font-family:Inter,system-ui,sans-serif;font-weight:500}.deb-disp b{font-weight:700}.deb-t{font-weight:700;margin-left:4px}.deb-t.neg{color:var(--bad)}.deb-t.pos{color:var(--good)}.cta-deb .pr-v{display:flex;flex-direction:column;align-items:flex-end}.tj-bcos{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.tj-bcos .chip{font-weight:600}
+.cta-gt .note{font-family:var(--font, inherit);font-family:Inter,system-ui,sans-serif;font-weight:500}.deb-disp b{font-weight:700}.deb-mov{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:2px}.deb-ing{font-size:13px;margin-top:4px}.deb-t{font-weight:700;margin-left:4px}.deb-t.neg{color:var(--bad)}.deb-t.pos{color:var(--good)}.cta-deb .pr-v{display:flex;flex-direction:column;align-items:flex-end}.tj-bcos{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.tj-bcos .chip{font-weight:600}
 .cta-gh .cta-gt{margin-left:auto;font-weight:600;font-size:12.5px;white-space:nowrap}
 .cta-ico{width:10px;height:10px;border-radius:3px;flex:none;background:var(--line)}
 .cta-efectivo{background:var(--good)}.cta-banco{background:var(--azul)}.cta-debito{background:var(--ca)}.cta-credito{background:var(--bad)}.cta-ahorro{background:var(--cc)}.cta-prestamo{background:var(--cb)}.cta-otros{background:var(--muted)}
@@ -7524,23 +7524,29 @@ function vCtaLista(tab) {
 // gastado con ellas este mes (con el mes anterior como referencia), cuántas compras, la última y lo disponible en la cuenta.
 function ctaDebMes(i, d) {
   const m = hoy().slice(0, 7); const [y, mm] = m.split('-').map(Number); const ma = mm === 1 ? (y - 1) + '-12' : y + '-' + String(mm - 1).padStart(2, '0');
-  let g = 0, gA = 0, n = 0, ult = null; d.filas.forEach(f => { if (f.t.fecha > hoy()) return; if (f.v < 0) { if (f.t.mes === m) { g -= f.v; n++; } else if (f.t.mes === ma) gA -= f.v; } if (f.v < 0) ult = f; });
-  const p = ctaDatos(i.pago); return {g: crR2(g), gA: crR2(gA), n, ult, disp: p ? p.saldo : null, pmon: ctaInfo(i.pago).mon, mes: m};
+  // compras = gastos (sin traslados); ingresos = devoluciones, cashback, depósitos; traslados aparte (entran o salen de la tarjeta)
+  let g = 0, gA = 0, n = 0, ult = null, ing = 0, nIng = 0, ultIng = null, trS = 0, trE = 0, nTr = 0;
+  d.filas.forEach(f => { if (f.t.fecha > hoy()) return; const tr = tjEsTras(f.t) || tjEsAjuste(f.t); const esMes = f.t.mes === m;
+    if (f.v < 0 && !tr) { if (esMes) { g -= f.v; n++; } else if (f.t.mes === ma) gA -= f.v; ult = f; }
+    else if (f.v > 0 && !tr) { if (esMes) { ing += f.v; nIng++; } ultIng = f; }
+    else if (tr && esMes) { if (f.v < 0) trS -= f.v; else trE += f.v; nTr++; } });
+  const p = ctaDatos(i.pago); return {g: crR2(g), gA: crR2(gA), n, ult, ing: crR2(ing), nIng, ultIng, trS: crR2(trS), trE: crR2(trE), nTr, disp: p ? p.saldo : null, pmon: ctaInfo(i.pago).mon, mes: m};
 }
 function ctaFilaDeb(i, d, porBanco) {
   const x = ctaDebMes(i, d); const pc = x.gA > 0 ? Math.round((x.g / x.gA - 1) * 100) : null; const ancho = Math.min(100, x.gA > 0 ? x.g / x.gA * 100 : x.g > 0 ? 100 : 0);
   const mesTxt = new Date(x.mes + '-15T12:00:00').toLocaleDateString('es', {month: 'short'}).replace('.', '');
   const ult = x.ult ? `última ${fFecha(x.ult.t.fecha).slice(0, 5)} · ${esc(String(x.ult.t.det || x.ult.t.nota || x.ult.t.cat || '').slice(0, 28))}` : 'sin compras todavía';
   const vs = ctaVers(i.n); const vAct = vs[vs.length - 1];
-  const sub = [!porBanco && i.banco ? '<span class="cta-bco">' + esc(i.banco) + '</span>' : '', vs.length > 1 ? `plástico ••••${esc(vAct.u4)}` : '', plAviso(vs), x.n ? `${x.n} ${x.n === 1 ? 'compra' : 'compras'} en ${mesTxt}` : `sin compras en ${mesTxt}`, ult, i.oculta ? '<span class="chip">inhabilitada</span>' : ''].filter(Boolean).join(' · ');
+  const sub = [!porBanco && i.banco ? '<span class="cta-bco">' + esc(i.banco) + '</span>' : '', vs.length > 1 ? `plástico ••••${esc(vAct.u4)}` : '', plAviso(vs), x.n ? `${x.n} ${x.n === 1 ? 'compra' : 'compras'} en ${mesTxt}` : `sin compras en ${mesTxt}`, x.nIng ? `${x.nIng} ${x.nIng === 1 ? 'ingreso' : 'ingresos'}` : '', ult, i.oculta ? '<span class="chip">inhabilitada</span>' : ''].filter(Boolean).join(' · ');
   const tend = pc == null ? '' : `<span class="deb-t ${pc > 0 ? 'neg' : 'pos'}" title="Comparado con todo el mes anterior (${L(x.gA)})">${pc > 0 ? '▲' : '▼'} ${Math.abs(pc)}%</span>`;
   return `<div class="pr-f cta-r cta-deb" data-act="ctaSel" role="button" tabindex="0" data-n="${esc(i.n)}">${ctaClsIco(i.clase)}<div class="pr-i"><b>${esc(i.nom)}</b><div class="cat">${sub}</div>
       <div class="deb-bar" title="Gastado este mes frente al mes anterior"><i style="width:${ancho.toFixed(1)}%"></i></div>
-      <div class="cat deb-disp">Disponible en ${esc(ctaInfo(i.pago).nom)}: <b class="num ${x.disp != null && x.disp < -0.004 ? 'neg' : ''}">${x.disp != null ? ctaFmt(x.disp, x.pmon) : '—'}</b></div></div>
-    <div class="pr-v"><span class="num ${x.g > 0 ? 'neg' : ''}">${ctaFmt(x.g, i.mon)}</span><span class="cat">este mes ${tend}</span></div><span class="pr-ir" aria-hidden="true">›</span></div>`;
+      <div class="cat deb-disp">Disponible en ${esc(ctaInfo(i.pago).nom)}: <b class="num ${x.disp != null && x.disp < -0.004 ? 'neg' : ''}">${x.disp != null ? ctaFmt(x.disp, x.pmon) : '—'}</b></div>
+      ${x.ing || x.trS || x.trE ? `<div class="cat deb-mov">${x.ing ? `<span>Último ingreso ${fFecha(x.ultIng.t.fecha).slice(0, 5)} · ${esc(String(x.ultIng.t.det || x.ultIng.t.nota || x.ultIng.t.sub || '').slice(0, 28))}</span>` : ''}${x.trE ? `<span>Traslados recibidos + ${ctaFmt(x.trE, i.mon)}</span>` : ''}${x.trS ? `<span>Traslados enviados − ${ctaFmt(x.trS, i.mon)}</span>` : ''}</div>` : ''}</div>
+    <div class="pr-v"><span class="num ${x.g > 0 ? 'neg' : ''}">${ctaFmt(x.g, i.mon)}</span><span class="cat">gastado este mes ${tend}</span>${x.ing ? `<span class="num pos deb-ing">+ ${ctaFmt(x.ing, i.mon)}</span><span class="cat">ingresos</span>` : ''}</div><span class="pr-ir" aria-hidden="true">›</span></div>`;
 }
-function ctaDebGrupo(l) { let g = 0; l.forEach(i => { const x = ctaDebMes(i, ctaDatos(i.n)); g += i.mon === 'USD' ? (tasaUSD() ? x.g * tasaUSD() : 0) : x.g; });
-  return `<span class="note">gastado este mes</span> <span class="neg">${L(crR2(g))}</span>`; }
+function ctaDebGrupo(l) { let g = 0, ing = 0; l.forEach(i => { const x = ctaDebMes(i, ctaDatos(i.n)); const f = i.mon === 'USD' ? (tasaUSD() || 0) : 1; g += x.g * f; ing += x.ing * f; });
+  return `<span class="note">gastado este mes</span> <span class="neg">${L(crR2(g))}</span>${ing > 0.004 ? ` <span class="note">· ingresos</span> <span class="pos">+ ${L(crR2(ing))}</span>` : ''}`; }
 // ctaAgr: cómo se agrupan las cuentas (por tipo o por banco); se recuerda en este navegador.
 function ctaAgr() { if (S.ctaAgrV == null) { try { S.ctaAgrV = localStorage.getItem('cg_ctaAgr') || 'tipo'; } catch (e) { S.ctaAgrV = 'tipo'; } } return S.ctaAgrV; }
 // ctaBloqueBanco: un banco con sus cuentas: lo que tienes (capital) y lo que le debes (tarjetas, préstamos).
