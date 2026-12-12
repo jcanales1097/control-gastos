@@ -1645,7 +1645,7 @@ function derive() {
   S._postCorte = post; S._appElim = elim;
   // Registros oficiales hechos en la plataforma: entran como filas iguales a las de la app (los vinculados, pendientes o rechazados no cuentan).
   if (esAdmin() && S.reg) S.reg.forEach(r => { if (r.estado === 'oficial') regATx(r).forEach(t => txs.push(reclasificar(t))); });
-  txs.sort((a, b) => a.fecha < b.fecha ? 1 : a.fecha > b.fecha ? -1 : 0);
+  txs.sort((a, b) => a.fecha < b.fecha ? 1 : a.fecha > b.fecha ? -1 : horaTx(b).localeCompare(horaTx(a)));   // más reciente primero: fecha y hora
   const asig = new Map(); for (const m of S.movs.values()) if (m.tx_id && m.estado !== 'rechazado') { if (!asig.has(m.tx_id)) asig.set(m.tx_id, []); asig.get(m.tx_id).push(m); }
   // registros eliminados en la web (de la app o de la plataforma): sus filas en los controles dejan de contar solas
   const txElim = new Set(elim.map(t => t.id)); (S.reg || []).forEach(r => { if (r.estado === 'eliminado') ['', '-o', '-d', '-c'].forEach(x => txElim.add('W' + r.id + x)); });
@@ -2566,10 +2566,15 @@ function thOrd(key, campo, label, def, cls) {
   const o = ordDe(key, def); const on = o.k === campo;
   return `<th class="${cls || ''}" ${on ? `aria-sort="${o.dir === 'asc' ? 'ascending' : 'descending'}"` : ''}><button class="ordb" data-act="ordenar" data-key="${esc(key)}" data-campo="${campo}" data-def="${def.k}|${def.dir}" title="Ordenar por ${esc(label.toLowerCase())}">${label}<i>${on ? (o.dir === 'asc' ? '▲' : '▼') : '▲▼'}</i></button></th>`;
 }
-// ordenarLista: Ordena una lista según la columna elegida.
+// horaTx: hora "HH:MM" de un movimiento (la del registro o, en los de la app, la del Excel); '' si no tiene.
+function horaTx(t) { if (!t) return ''; const h = t.hora || (typeof trasX === 'function' && (trasX(t) || [])[2]) || ''; return /^\d:/.test(h) ? '0' + h : String(h); }
+// horaFila: la hora de una fila de cualquier lista (registro, movimiento asignado o fila de cuenta).
+const horaFila = r => r ? (r.hora ? horaTx(r) : r.t ? horaTx(r.t) : r.tx_id && D.byId ? horaTx(D.byId.get(r.tx_id)) : '') : '';
+// ordenarLista: Ordena una lista según la columna elegida; a igual fecha, por hora.
 function ordenarLista(l, o, get) {
   const g = get[o.k] || get.fecha; const f = o.dir === 'asc' ? 1 : -1;
-  return [...l].sort((a, b) => { const x = g(a), y = g(b); const c = typeof x === 'number' && typeof y === 'number' ? x - y : String(x ?? '').localeCompare(String(y ?? ''), 'es', {numeric: true, sensitivity: 'base'}); return c * f || String(a.fecha || '').localeCompare(String(b.fecha || '')) * f; });
+  return [...l].sort((a, b) => { const x = g(a), y = g(b); const c = typeof x === 'number' && typeof y === 'number' ? x - y : String(x ?? '').localeCompare(String(y ?? ''), 'es', {numeric: true, sensitivity: 'base'});
+    return c * f || String(a.fecha || '').localeCompare(String(b.fecha || '')) * f || horaFila(a).localeCompare(horaFila(b)) * (o.k === 'fecha' || !get[o.k] ? f : -1); });
 }
 // tablaFilas: TABLA DE EGRESOS O INGRESOS de un control: filtros, filas, íconos de acción y micro proyectos al fondo.
 function tablaFilas(c, h, lado) {
@@ -2820,7 +2825,7 @@ function detectados() {
     const tipo = tipoDetectado(t); if (!tipo) continue;
     out.push(Object.assign({t, v, tipo}, parseDet(t.det)));
   }
-  return out.sort((a, b) => a.t.fecha < b.t.fecha ? 1 : -1);
+  return out.sort((a, b) => a.t.fecha < b.t.fecha ? 1 : a.t.fecha > b.t.fecha ? -1 : horaTx(b.t).localeCompare(horaTx(a.t)));
 }
 /* foto del vehículo */
 S.vfotos = S.vfotos || {};
@@ -6335,7 +6340,7 @@ function vCtaRegistros() {
   if (!S.reg) return `<div class="panel"><div class="bd note">Para registrar directamente en la plataforma corre en Supabase el SQL de la fase 3 (<b>fase3.sql</b>).</div></div>`;
   const ver = S.regVer || 'oficial'; const dup = regDuplicados(); const qq = (S.regQ || '').trim().toUpperCase();
   const cnt = k => S.reg.filter(r => r.estado === k).length;
-  let l = (ver === 'dup' ? dup.map(x => x.r) : S.reg.filter(r => r.estado === ver)).slice().sort((a, b) => (b.fecha + (b.hora || '')).localeCompare(a.fecha + (a.hora || '')));
+  let l = (ver === 'dup' ? dup.map(x => x.r) : S.reg.filter(r => r.estado === ver)).slice().sort((a, b) => (b.fecha + horaTx(b)).localeCompare(a.fecha + horaTx(a)));
   if (qq) { const bq = buscador(qq); l = l.filter(r => bq([r.detalle, r.descripcion, r.grupal, r.subgrupal, r.cuenta, r.cuenta_destino, r.etiquetas && [].concat(r.etiquetas).map(e => '#' + e).join(' ')], r.monto)); }
   const bt = (v, t, n) => `<button class="tj-tab ${ver === v ? 'on' : ''}" data-act="regVer" data-v="${v}">${t} <span class="tj-tc">${n}</span></button>`;
   const dupHtml = ver === 'dup' ? l.map(r => { const x = dup.find(y => y.r.id === r.id); return `<div class="rg-dup">${regFilaHtml(r, false)}<div class="rg-dupb"><span class="note">En la app: ${x.app.map(t => `${fFecha(t.fecha)} · ${esc(t.cuenta)} · ${L(t.montoApp)} · ${esc(t.nota || t.det || t.cat)}`).join(' / ')}</span><button class="btn sm pri" data-act="regVincular" data-id="${esc(r.id)}" data-t="${esc(x.app[0].id)}">Es el mismo: vincular</button></div></div>`; }).join('') : '';
@@ -6629,7 +6634,7 @@ function genFilas() {
     if (tras) { const e = rev.get(t.id) || {}; if (e.esp && ctaSigno(t) > 0) return; }
     const m = tjMonto(t); const hnl = crR2(m.hnl != null ? m.hnl : m.usd ? m.usd * (tasaUSD() || 0) : m.l); const sg = tras ? 0 : aj ? (ajusteOrigen(t)[1] || 1) : t.code === 0 ? 1 : -1;
     l.push({t, tras, aj, v: Math.abs(hnl), lado: tras ? 't' : (sg * Math.sign(hnl || 1)) > 0 ? 'd' : 'r', otra: tras ? ((rev.get(t.id) || {}).otra || tjDestino(t) || '') : ''}); });
-  l.sort((a, b) => (a.t.fecha + (a.t.hora || '')).localeCompare(b.t.fecha + (b.t.hora || '')));
+  l.sort((a, b) => (a.t.fecha + horaTx(a.t)).localeCompare(b.t.fecha + horaTx(b.t)));
   S._genD = D.txs; S._gen = l; return l;
 }
 const genSum = l => { const dep = crR2(l.filter(f => f.lado === 'd' && !f.aj).reduce((s, f) => s + f.v, 0)), ret = crR2(l.filter(f => f.lado === 'r' && !f.aj).reduce((s, f) => s + f.v, 0)); return {dep, ret, bal: crR2(dep - ret)}; };
@@ -7396,7 +7401,7 @@ function ctaDatos(n) {
   const fuentes = [[n, '']]; ctaNombres().forEach(o => { if (o !== n && ctaInfo(o).pago === n) fuentes.push([o, o]); });
   const filas = []; fuentes.forEach(([c, via]) => (por.get(c) || []).forEach(o => { const m = ctaVal(o.t, i.mon, o.propia); // Monto negativo en la app (ej. un gasto de −0.53): queda en su columna (retiro) pero con signo contrario, así que SUMA al saldo, como en la app.
     const neg = o.t.neg && !tjEsTras(o.t) ? -1 : 1; filas.push({t: o.t, v: crR2(o.s * m.v * neg), lado: o.s > 0 ? 'd' : 'r', est: !!m.est, via, propia: o.propia}); }));
-  const fh = t => t.fecha + ' ' + (t.hora || (trasX(t) || [])[2] || '');   // fecha y hora (la hora viene del Excel de la app)
+  const fh = t => t.fecha + ' ' + horaTx(t);   // fecha y hora (la de la app viene del Excel)
   filas.sort((a, b) => fh(a.t).localeCompare(fh(b.t)));
   const base = crR2(+i.cfg.saldo_inicial || 0);   // saldo con que se abrió la cuenta (0 si no se indicó) + la suma de las transacciones
   let acc = base; filas.forEach(f => { acc = crR2(acc + f.v); f.saldo = acc; });
