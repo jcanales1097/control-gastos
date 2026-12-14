@@ -889,7 +889,7 @@ body.cta-abierta{overflow:hidden}
 .cta-cerr .cta-chev{transform:rotate(0)}.cta-cerr .cta-gh{border-bottom:0}
 @media (hover:hover){.cta-gh[data-act]:hover{filter:brightness(.97)}}
 .cta-colbar{justify-content:flex-end;margin-bottom:-6px;gap:8px;flex-wrap:wrap}.cta-agr{display:inline-flex;gap:2px;padding:3px;border-radius:18px;background:var(--glass);border:1px solid var(--glass-line);margin-right:auto}.cta-agr button{border:0;background:transparent;color:var(--muted);font:600 12.5px inherit;font-family:inherit;padding:6px 14px;border-radius:15px;cursor:pointer;transition:background .2s var(--ease-ios),color .2s}.cta-agr button.on{background:var(--panel);color:var(--fg);box-shadow:0 2px 8px rgba(0,0,0,.14)}
-.cta-bco{font-weight:600;color:var(--azul)}.ct-nomw{display:flex;align-items:center;gap:6px}.ct-nomw .in{flex:1;min-width:0}.ct-cod.in{width:auto;flex:none}.ct-cod{font-family:var(--mono,ui-monospace,monospace);font-weight:700;padding:6px 8px;border-radius:8px;background:var(--soft,#E3EDF9);color:var(--azul);white-space:nowrap}
+.cta-bco{font-weight:600;color:var(--azul)}.rc-sum .tj-dispc{grid-column:1/-1;border-top:1px dashed var(--line);padding-top:8px;margin-top:2px}.tj-dispc .note{display:block;font-size:12px}.ct-nomw{display:flex;align-items:center;gap:6px}.ct-nomw .in{flex:1;min-width:0}.ct-cod.in{width:auto;flex:none}.ct-cod{font-family:var(--mono,ui-monospace,monospace);font-weight:700;padding:6px 8px;border-radius:8px;background:var(--soft,#E3EDF9);color:var(--azul);white-space:nowrap}
 .rg-vl{display:grid;gap:8px}.vl-l{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.vl-l>select{flex:1 1 130px;min-width:0}.vl-l>.vl-c{flex:1.4 1 160px}.vl-l>.vl-v{flex:0 0 112px;margin-left:auto}.vl-l+.vl-l{border-top:1px solid var(--line);padding-top:8px}.vl-l>.vl-n,.vl-l>.vl-x{flex:none}
 .vl-n{width:22px;height:22px;border-radius:11px;display:grid;place-items:center;font-size:12px;font-weight:700;background:var(--soft,#E3EDF9);color:var(--azul)}.vl-v{text-align:right}.rg-vdiv{justify-self:start;margin-top:2px}
 @media (max-width:620px){.vl-l{padding-left:28px;position:relative}.vl-l>.vl-n{position:absolute;left:0;top:8px}.vl-l>.vl-c{flex:1 1 calc(100% - 40px)}.vl-l>select:not(.vl-c){flex:1 1 40%}.vl-l>.vl-v{flex:1 1 40%}}
@@ -5746,6 +5746,16 @@ function vTjFicha(t) {
 // tjPlResumen: los plásticos que ha tenido la tarjeta (renovaciones), con su vigencia y lo que se registró con cada uno.
 function tjPlResumen(t) { const vs = tjVers(t); if (vs.length < 2 && !vs[0].vence) return '';
   return plResumenHtml(vs, ['L', 'USD'].flatMap(m => tjDatos(t, m).filas.map(f => ({f, m})))); }
+// tjDispCorte: el disponible que quedaba al día del corte = límite − lo que se debía ese día (lempiras convertidos a la tasa del día).
+// El corte en curso muestra el disponible de hoy (con los financiamientos que ocupan cupo).
+function tjDispCorte(t, p) {
+  const tit = tjTit(t); const lim = +tit.limite_usd || 0; const ts = tasaUSD(); if (!lim) return '';
+  let disp, tt;
+  if (p.abierto) { const u = tjUso(tit); if (u.disp == null) return ''; disp = u.disp; tt = 'Disponible hoy: límite − lo usado' + (u.intra ? ' − financiamientos' : ''); }
+  else { if (!ts && p.stL > 0.004) return ''; const usado = crR2((p.stU || 0) + (ts ? (p.stL || 0) / ts : 0)); disp = crR2(lim - usado); tt = `Al ${fFecha(p.corte)} se debían ${p.stL ? L(p.stL) : ''}${p.stL && p.stU ? ' + ' : ''}${p.stU ? tjU(p.stU) : ''}${!p.stL && !p.stU ? 'nada' : ''} de un límite de ${tjU(lim)}`; }
+  const enL = ts ? L(crR2(disp * ts)) : tjU(disp);
+  return `<div class="tj-dispc" title="${esc(tt)}"><span>${p.abierto ? 'Disponible hoy' : 'Disponible al corte'}</span><b class="num ${disp < 0 ? 'neg' : disp / lim < 0.2 ? '' : 'pos'}">${ts ? '≈ ' : ''}${enL}</b><span class="note">${tjU(disp)} · ${Math.round(Math.max(0, disp) / lim * 100)} % del límite</span></div>`;
+}
 // tjCtasBanco: las cuentas que tienes en el mismo banco de la tarjeta, con su saldo (de dónde puedes pagarla).
 function tjCtasBanco(t) {
   const k = bancoK(t.banco); if (!k) return '';
@@ -6929,7 +6939,7 @@ function vTjMov(t, modo) {
     const i = ps.findIndex(p => p.corte === cor); const p = ps[i]; const prev = ps[i - 1], next = ps[i + 1]; const R = vals(p);
     nav = `<div class="rc-nav"><button class="btn sm ghost" data-act="tjMovCorte" data-v="${prev ? prev.corte : ''}" ${prev ? '' : 'disabled'} aria-label="Corte anterior">‹</button><b>Corte ${tjNom(p.corte)}</b><button class="btn sm ghost" data-act="tjMovCorte" data-v="${next ? next.corte : ''}" ${next ? '' : 'disabled'} aria-label="Corte siguiente">›</button></div>`;
     info = `<div class="tjm-per"><span class="chip ${p.est[1]}">${p.est[0]}</span><span>Cargos del <b>${fFecha(p.desde).slice(0, 5)}</b> al <b>${fFecha(p.corte).slice(0, 5)}</b>${p.abierto ? ` · se paga hasta el <b>${fFecha(p.vHasta).slice(0, 5)}</b>` : ` · pagar el saldo al corte a más tardar el <b class="${p.venc ? 'neg' : ''}">${fFecha(p.vHasta).slice(0, 5)}</b>${R.ap != null ? ` · abonado después del corte <b>${num(R.ap)}</b>` : ''}${p.tarde ? ' · <span class="neg">se terminó de pagar después de la fecha</span>' : ''}`}</span></div>`;
-    sum = `<div class="rc-sum"><div><span>Cargos</span><b class="num rc-r">${num(R.cg)}</b></div><div><span>Pagos</span><b class="num rc-d">${num(R.pa)}</b></div><div><span>${p.abierto ? 'Saldo global hoy' : 'Saldo global al corte'}</span><b class="num ${glob.get(p.corte) > 0.004 ? 'neg' : ''}">${num(glob.get(p.corte))}</b></div><div><span>${p.abierto ? 'A pagar al corte' : 'Falta pagar'}</span><b class="num ${R.fa > 0.004 ? 'neg' : ''}" ${p.abierto ? `title="Saldo global proyectado al ${fFecha(p.corte)}: incluye los cargos de este corte, también los programados"` : ''}>${R.fa == null ? '—' : num(R.fa)}</b></div></div>`;
+    sum = `<div class="rc-sum"><div><span>Cargos</span><b class="num rc-r">${num(R.cg)}</b></div><div><span>Pagos</span><b class="num rc-d">${num(R.pa)}</b></div><div><span>${p.abierto ? 'Saldo global hoy' : 'Saldo global al corte'}</span><b class="num ${glob.get(p.corte) > 0.004 ? 'neg' : ''}">${num(glob.get(p.corte))}</b></div><div><span>${p.abierto ? 'A pagar al corte' : 'Falta pagar'}</span><b class="num ${R.fa > 0.004 ? 'neg' : ''}" ${p.abierto ? `title="Saldo global proyectado al ${fFecha(p.corte)}: incluye los cargos de este corte, también los programados"` : ''}>${R.fa == null ? '—' : num(R.fa)}</b></div>${tjDispCorte(t, p)}</div>`;
     const l = qq ? vis.filter(coincide) : vis.filter(f => corteDe(f) === p.corte); const ids = new Set(d.filas.map(f => f.t.id));
     if (qq) { const cg = crR2(-l.filter(f => f.lado === 'r').reduce((s2, f) => s2 + f.v, 0)), pa = crR2(l.filter(f => f.lado === 'd').reduce((s2, f) => s2 + f.v, 0));
       nav = `<div class="rc-nav"><span></span><b>${l.length} ${l.length === 1 ? 'coincide' : 'coinciden'}</b><span></span></div>`; info = '';
