@@ -6907,7 +6907,7 @@ function tjDatos(t, mon) {
 }
 // tjManDistintos: pagos vinculados a mano a un corte distinto del que les da la regla automática (solo los que entran a la tarjeta).
 function tjManDistintos(t) { const ps = tjPerC(t); const ids = new Set(tjTxs(t).filter(x => tjDir(x, tjSet(t)) === 'abono').map(x => x.id)); const corteReg = new Map((S.tjp || []).map(p => [p.id, p.corte]));
-  return (S.tjpg || []).filter(x => x.tarjeta === t.id && x.tx_id && ids.has(x.tx_id)).filter(x => { const tx = D.byId.get(x.tx_id); const w = tx && ps.find(p => tx.fecha >= p.vDesde && tx.fecha <= p.vHasta); return w && w.corte !== corteReg.get(x.periodo); }); }
+  return (S.tjpg || []).filter(x => x.tarjeta === t.id && x.tx_id && ids.has(x.tx_id)).filter(x => { const tx = D.byId.get(x.tx_id); const w = tx && ps.find(p => tx.fecha >= p.vDesde && tx.fecha <= p.vHasta); const c = corteReg.get(x.periodo); if (!w || w.corte === c) return false; const i = ps.indexOf(w); return !(w.pagado && ps[i + 1] && ps[i + 1].corte === c); }); }   // pasarlo al siguiente corte porque el de la fecha ya estaba pagado es lo que sugiere el formulario: no se avisa
 // tjCortePago: corte al que se aplica un pago hecho en esa fecha (la ventana de pago que la contiene).
 function tjCortePago(tar, fecha) { const ps = tjPerC(tar); return ps.find(p => fecha >= p.vDesde && fecha <= p.vHasta) || (ps.length && fecha > ps[ps.length - 1].vHasta ? ps[ps.length - 1] : null); }
 // vTjMov: movimientos de la tarjeta por corte (no por mes): los cargos del período del corte y los pagos de su ventana de pago.
@@ -7014,12 +7014,15 @@ function regTjBox(F) {
   const tipo = F.tipo; const pl = F.tj && tjById(F.tj), pd = F.tjD && tjById(F.tjD);
   if (tipo === 'traslado' && pd) { const tit = tjTit(pd); const ps = tjPerC(tit);
     // Sugerencia automática: el corte cuya ventana de pago contiene la fecha del registro. Tocar otro corte lo deja fijo (vínculo a mano).
-    const sug = (tjCortePago(tit, F.fecha || hoy()) || {}).corte || ''; F.tjSug = sug; if (!F.tjCorteMan || !ps.some(p => p.corte === F.tjCorte)) { F.tjCorte = sug; F.tjCorteMan = false; }
-    const iS = ps.findIndex(p => p.corte === sug); const opc = ps.filter((p, i) => p.corte === sug || p.corte === F.tjCorte || (!p.pagado && !p.vacio && i < iS && i >= iS - 3) || (iS >= 0 && i === iS + 1));
+    const sugF = (tjCortePago(tit, F.fecha || hoy()) || {}).corte || ''; let sug = sugF;
+    // Pago nuevo: si el corte que le toca por la fecha ya no tiene saldo pendiente, se sugiere el siguiente (normalmente el corte en curso).
+    if (!F.id) { let i = ps.findIndex(p => p.corte === sugF); while (i >= 0 && i < ps.length - 1 && !ps[i].abierto && ps[i].sL <= 0.005 && ps[i].sU <= 0.005) i++; if (i >= 0) sug = ps[i].corte; }
+    F.tjSug = sug; F.tjSugF = sugF; if (!F.tjCorteMan || !ps.some(p => p.corte === F.tjCorte)) { F.tjCorte = sug; F.tjCorteMan = false; }
+    const iS = ps.findIndex(p => p.corte === sug); const opc = ps.filter((p, i) => p.corte === sug || p.corte === sugF || p.corte === F.tjCorte || (!p.pagado && !p.vacio && i < iS && i >= iS - 3) || (iS >= 0 && i === iS + 1));
     const p = ps.find(x => x.corte === F.tjCorte); const monD = tjMonDe(F.destino); const usdD = monD === 'USD';
     const falta = p ? (usdD ? crR2(p.sU) : crR2(p.sL)) : 0;
-    return `<div class="rg-tjbox"><div class="row" style="justify-content:space-between"><b>Pago de ${esc(tjNomC(tit))}</b><span class="note">${F.tjCorte === sug ? 'corte por la fecha' : 'corte elegido a mano'}</span></div>
-      <div><span class="note">Aplica al corte</span><div class="rg-etqs">${opc.map(x => `<button type="button" class="chip ${x.corte === F.tjCorte ? 'on' : ''}" data-act="regTjCorte" data-v="${x.corte}">${tjNom(x.corte)} · ${x.corte === sug ? 'sugerido' : x.abierto ? 'en curso' : esc(x.est[0].toLowerCase())}</button>`).join('') || '<span class="note">No hay cortes.</span>'}</div></div>
+    return `<div class="rg-tjbox"><div class="row" style="justify-content:space-between"><b>Pago de ${esc(tjNomC(tit))}</b><span class="note">${F.tjCorte !== sug ? 'corte elegido a mano' : sug !== sugF ? `el corte ${tjNom(sugF)} ya está pagado` : 'corte por la fecha'}</span></div>
+      <div><span class="note">Aplica al corte</span><div class="rg-etqs">${opc.map(x => `<button type="button" class="chip ${x.corte === F.tjCorte ? 'on' : ''}" data-act="regTjCorte" data-v="${x.corte}">${tjNom(x.corte)} · ${x.corte === sug ? (x.abierto ? 'en curso · sugerido' : 'sugerido') : x.abierto ? 'en curso' : esc(x.est[0].toLowerCase())}</button>`).join('') || '<span class="note">No hay cortes.</span>'}</div></div>
       <div><span class="note">Saldo que paga</span><div class="dm-seg rg-seg"><button type="button" class="${!usdD ? 'on' : ''}" data-act="regTjMonD" data-v="L">Lempiras</button><button type="button" class="${usdD ? 'on' : ''}" data-act="regTjMonD" data-v="USD">Dólares</button></div></div>
       ${p ? `<div class="rg-etqs"><button type="button" class="chip" data-act="regTjTotal" data-v="${falta}">Total del corte ${usdD ? tjU(falta) : L(falta)}</button></div><div class="note">${p.abierto ? 'Es el corte en curso: el pago se aplica cuando cierre.' : 'Si el pago cubre lempiras y dólares, el corte queda pagado solo.'}</div>` : ''}</div>`; }
   if (pl) { const tit = tjTit(pl); const {corte, fpago} = tjCorteDe(tit, F.fecha || hoy()); const u = tjUso(tit);
@@ -7041,7 +7044,7 @@ function regTjElegir(F, k, id) {   // k: 'cta' o 'dest'
 async function tjPagoAuto(F, r) {
   const pd = F.tjD && tjById(F.tjD); if (!pd || r.tipo !== 'traslado' || r.estado !== 'oficial') return; const tit = tjTit(pd);
   const p = tjPeriodos(tit).find(x => x.corte === F.tjCorte); if (!p) return;
-  const auto = tjCortePago(tit, r.fecha); if (!F.tjCorteMan || (auto && auto.corte === p.corte)) return;   // la regla por fecha ya lo pone en ese corte: no hace falta vínculo
+  const auto = tjCortePago(tit, r.fecha); if (auto && auto.corte === p.corte) return;   // la regla por fecha ya lo pone en ese corte (si se sugirió otro porque el de la fecha estaba en cero, se vincula)   // la regla por fecha ya lo pone en ese corte: no hace falta vínculo
   try { const reg = await tjRegPeriodo(tit, p); const usd = tjMonDe(r.cuenta_destino) === 'USD'; const row = {id: crUid(), periodo: reg.id, tarjeta: tit.id, tx_id: 'W' + r.id + '-d', monto: +(r.monto_destino != null ? r.monto_destino : r.monto), usd};
     const d = await q(sb.from('tarjeta_pagos').insert(row).select(), 'Pago vinculado al corte del ' + fFecha(p.corte).slice(0, 5)); S.tjpg.push(d && d[0] ? d[0] : row); } catch (e) {}
 }
