@@ -1760,6 +1760,7 @@ function errMsg(e) {
 }
 // q: Ejecuta una consulta de Supabase; si falla muestra el error, si sale bien puede mostrar un aviso.
 async function q(promesa, okMsg) {
+  if (promesa && promesa.method && !['GET', 'HEAD'].includes(promesa.method)) S._mutN = (S._mutN || 0) + 1;   // un cambio propio: una recarga en curso queda vieja
   const {data, error} = await promesa;
   if (error) { toast(errMsg(error)); throw error; }
   if (okMsg) toast(okMsg);
@@ -1852,10 +1853,23 @@ async function actualizarAhora() {
   if (S._sinRed) return toast('No se pudo actualizar: revisa tu conexión.');
   if ($('#syncMeta')) { const ls = ultAct(); $('#syncMeta').textContent = ls ? `Actualizado: ${ls.toLocaleString('es-HN', {dateStyle: 'medium', timeStyle: 'short'})}` : ''; }
   toast('Datos al día'); }
-async function refrescarFondo() { if (_refrescando) return; _refrescando = true; const ind = document.getElementById('cargaFondo'); if (ind) ind.hidden = false;
-  try { await cargarTodo(); S._sinRed = false; derive(); setTimeout(() => seriesPostear(), 60); if (!document.querySelector('#modalRoot .modal') && !document.querySelector('input:focus,textarea:focus,select:focus')) render(); offBarra(); try { localStorage.setItem('cg_ultimaRed', new Date().toISOString()); } catch (e) {} setTimeout(offEnviar, 1500); if (esAdmin() && !refrescarFondo._extras) { refrescarFondo._extras = true; detectarServidor(); rellenarDatosApp().catch(() => {}); iniciarHistorial().catch(() => {}); } }
+// Si mientras se traían los datos se guardó algo (un registro nuevo, una edición), lo traído ya no lo incluye: se vuelve a traer.
+// Si hay un formulario abierto o se está escribiendo, se pinta en cuanto se libere (no se pierde la actualización).
+function renderCuandoLibre(n = 0) { if (!document.querySelector('#modalRoot .modal') && !document.querySelector('input:focus,textarea:focus,select:focus')) { render(); if (ctaAbierta() && S.ctaFicha) pintarCtaFicha(); if (tjAbierta() && S.tjFicha) pintarTjFicha(true); return; }
+  clearTimeout(S._rclT); if (n < 120) S._rclT = setTimeout(() => renderCuandoLibre(n + 1), 1000); }
+async function refrescarFondo() { if (_refrescando) { S._refPend = true; return; } _refrescando = true; const ind = document.getElementById('cargaFondo'); if (ind) ind.hidden = false; const m0 = S._mutN || 0; S._refPend = false;
+  try { await cargarTodo(); if ((S._mutN || 0) !== m0) S._refPend = true; S._sinRed = false; S._ultRef = Date.now(); derive(); setTimeout(() => seriesPostear(), 60); renderCuandoLibre(); vivoIniciar(); offBarra(); try { localStorage.setItem('cg_ultimaRed', new Date().toISOString()); } catch (e) {} setTimeout(offEnviar, 1500); if (esAdmin() && !refrescarFondo._extras) { refrescarFondo._extras = true; detectarServidor(); rellenarDatosApp().catch(() => {}); iniciarHistorial().catch(() => {}); } }
   catch (e) { S._sinRed = true; offBarra(); }
-  finally { _refrescando = false; if (ind) ind.hidden = true; } }
+  finally { _refrescando = false; if (ind) ind.hidden = true; if (S._refPend) { S._refPend = false; setTimeout(refrescarFondo, 400); } } }
+// Al volver a la app (otra pestaña, el celular desbloqueado) se traen los cambios hechos en otro dispositivo; y en tiempo real si Supabase lo tiene activo.
+function vivoIniciar() {
+  if (S._vivo || !sb || !S.me) return; S._vivo = true;
+  const tal = () => { if (document.visibilityState === 'visible' && navigator.onLine !== false && Date.now() - (S._ultRef || 0) > 20000) refrescarFondo(); };
+  document.addEventListener('visibilitychange', tal); window.addEventListener('focus', tal); setInterval(() => { if (document.visibilityState === 'visible') tal(); }, 300000);
+  try { const ch = sb.channel('cg-cambios'); let tt = null; const avisar = () => { clearTimeout(tt); tt = setTimeout(() => { if (!S._regGuardando) refrescarFondo(); }, 1500); };
+    ['registros', 'movimientos', 'tarjetas', 'tarjeta_periodos', 'tarjeta_pagos', 'cuentas', 'categorias', 'registro_series', 'controles'].forEach(t => ch.on('postgres_changes', {event: '*', schema: 'public', table: t}, avisar));
+    ch.subscribe(); } catch (e) {}
+}
 // guardarAjuste: Guarda un ajuste general (tabla ajustes).
 const guardarAjuste = (clave, valor) => { S.aj[clave] = valor; return q(sb.from('ajustes').upsert({clave, valor})); };
 // guardarControl: Guarda los cambios de un control (nombre, participantes, reglas…).
@@ -1913,7 +1927,7 @@ async function arrancar() {
   if (arrancando) return; arrancando = true;
   $('#topbar').hidden = false; app().innerHTML = '<div class="loading">Cargando tus datos…</div>';
   S._sinRed = navigator.onLine === false;
-  try { await cargarTodo(); fidRevisar(); derive(); route(); render(); setTimeout(() => seriesPostear(), 60); offBarra(); if (!S._sinRed) { try { localStorage.setItem('cg_ultimaRed', new Date().toISOString()); } catch (e) {} setTimeout(offEnviar, 1500); } if (esAdmin()) { detectarServidor(); rellenarDatosApp().catch(() => {}); iniciarHistorial().catch(() => {}); } }
+  try { await cargarTodo(); fidRevisar(); derive(); route(); render(); setTimeout(() => seriesPostear(), 60); S._ultRef = Date.now(); vivoIniciar(); offBarra(); if (!S._sinRed) { try { localStorage.setItem('cg_ultimaRed', new Date().toISOString()); } catch (e) {} setTimeout(offEnviar, 1500); } if (esAdmin()) { detectarServidor(); rellenarDatosApp().catch(() => {}); iniciarHistorial().catch(() => {}); } }
   catch (e) { fatal(errMsg(e)); }
   finally { arrancando = false; }
 }
@@ -7247,7 +7261,7 @@ function offFrom(t, real) {
     then(ok, mal) { return correr().then(ok, mal); }
   };
   async function enviar() { let x = b.op === 'delete' ? real(t).delete() : real(t)[b.op](b.row, b.opts); b.f.forEach(([k, v, m]) => { x = m === 'in' ? x.in(k, v) : m === 'is' ? x.is(k, v) : x.eq(k, v); }); if (b.sel) x = x.select(); return x; }
-  async function correr() {
+  async function correr() { S._mutN = (S._mutN || 0) + 1;   // escritura propia (ver refrescarFondo)
     if (navigator.onLine !== false && !offCola().length) { const r = await enviar(); if (!r.error || !esErrRed(r.error)) return r; }
     if (t === 'adjuntos') return {data: null, error: {message: 'Sin conexión: los comprobantes se adjuntan cuando vuelva internet.'}};
     const l = offCola(); l.push({t, op: b.op, row: b.row, f: b.f, opts: b.opts || null, el: new Date().toISOString()}); offGuardarCola(l);
