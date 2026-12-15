@@ -665,7 +665,7 @@ body:has(.graf-full){overflow:hidden}
 .rg-val{display:flex;align-items:center;gap:8px;min-width:0;position:relative}
 .rg-in{border:0;background:transparent;color:var(--fg);font:inherit;font-size:17px;padding:8px 0;width:100%;min-width:0;outline:none;resize:none}
 .rg-in:focus{box-shadow:inset 0 -2px 0 var(--bad)}
-.rg-fh .rg-in[type=date]{flex:1.4}.rg-fh .rg-hora{flex:1}
+.rg-fh .rg-in[type=date]{flex:1.4}.rg-fh .rg-hora{flex:1}.rg-fh .rg-sinhora{flex:0 0 auto;align-self:center;margin-left:auto}
 .rg-fh input{-webkit-appearance:none;appearance:none;min-height:38px}
 .rg-imp .rg-mon{font-size:15px;color:var(--muted)}
 .rg-in.rg-num{font-size:26px!important;font-weight:600;font-family:var(--f-num);text-align:right}
@@ -6185,7 +6185,7 @@ function pintarRegForm() {
       ${ed && r.tipo === 'traslado' ? '' : `<div class="rg-tipos" role="tablist">${tipos.map(t => `<button type="button" role="tab" class="rg-tt rg-tt-${t} ${F.tipo === t ? 'on' : ''}" data-act="regTipo" data-v="${t}" aria-selected="${F.tipo === t}">${t === 'traslado' ? 'Transferencia' : REG_TIPOS[t][0].replace(' de saldo', '')}</button>`).join('')}</div>`}
       <div class="rg-filas rg-grp">${filas}</div>
       <div class="rg-filas rg-grp">
-        ${fila('Fecha', `<input class="rg-in" type="date" id="rgFecha" value="${esc(F.fecha)}"><input class="rg-in rg-hora" type="time" id="rgHora" value="${esc(F.hora)}">`, 'rg-fh')}
+        ${fila('Fecha', `<input class="rg-in" type="date" id="rgFecha" value="${esc(F.fecha)}">${F.hora ? `<input class="rg-in rg-hora" type="time" id="rgHora" value="${esc(F.hora)}">` : `<button type="button" class="chip rg-sinhora" data-act="regHoraPon" title="Sin hora, el registro va de último en su día. Toca para ponerle hora.">Sin hora · poner</button>`}`, 'rg-fh')}
       </div>
       <div class="rg-filas rg-grp">
         ${F.tipo === 'ajuste' ? '' : fila('Etiquetas', (() => { const ya = etqLista(F.etq); const yaN = ya.map(etqNorm); const ops = etqOpciones().filter(o => !yaN.includes(etqNorm(o.v))); const vin = etqVinculos(ya);
@@ -7133,6 +7133,7 @@ document.addEventListener('click', async e => {
   if (!S.regF) return; const F = S.regF;
   if (act === 'regTjMon' || act === 'regTjMonD') { regLeerForm(); const d = act === 'regTjMonD'; const t = tjById(d ? F.tjD : F.tj); if (!t) return; const led = tjLedger(t, b.dataset.v);
     if (!led) return toast('Esta tarjeta no tiene cuenta en ' + (b.dataset.v === 'USD' ? 'dólares' : 'lempiras') + '.'); if (d) { F.tjMonD = b.dataset.v; F.destino = led; } else { F.tjMon = b.dataset.v; F.cuenta = led; } S._regFoco = true; return pintarRegForm(); }
+  if (act === 'regHoraPon') { regLeerForm(); F.hora = ahoraHora(); pintarRegForm(); const h = $('#rgHora'); if (h) h.focus(); return; }
   if (act === 'regTjCorte') { regLeerForm(); F.tjCorte = b.dataset.v; F.tjCorteMan = F.tjCorte !== F.tjSug; S._regFoco = true; return pintarRegForm(); }
   if (act === 'regTjTotal') { regLeerForm(); const v = +b.dataset.v; if (tjMonDe(F.cuenta) === tjMonDe(F.destino)) F.monto = String(v); else F.montoD = String(v); S._regFoco = true; return pintarRegForm(); }
 });
