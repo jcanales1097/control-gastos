@@ -1631,8 +1631,36 @@ function decisionDe(id) {
   return {borrado, web};
 }
 // derive: Recalcula D: arma la lista de registros de la app (txs) a partir de los meses sincronizados y cuánto de cada uno ya está asignado.
+// accionWidget: lo que pidió el widget al abrir la app (registrar gasto o ingreso, pagar una tarjeta, buscar).
+function accionWidget() { const a = S._accion; S._accion = null; if (!a || !S.me || !esAdmin()) return;
+  if (a === 'buscar') { const q0 = $('#genQ'); if (q0) q0.focus(); return; }
+  abrirRegForm(); const F = S.regF;
+  if (a === 'registrar-ingreso') F.tipo = 'ingreso'; else if (a === 'registrar-traslado') F.tipo = 'traslado'; else if (a.startsWith('pagar-tarjeta')) { F.tipo = 'traslado'; const t = tjById(a.slice(14)) || (widgetResumen().proximo && tjById(widgetResumen().proximo.id)); if (t) regTjElegir(F, 'dest', t.id); }
+  else F.tipo = 'gasto';
+  pintarRegForm(); }
+// widgetResumen: lo que muestran los widgets del iPhone, calculado con las mismas reglas de la app (tarjetas, cortes, saldos).
+function widgetResumen() { const hoyD = hoy(), mes = hoyD.slice(0, 7), mesA = mesMas(mes, -1); const tot = m => { let ing = 0, gas = 0;
+    D.txs.forEach(t => { if (t.mes !== m || t.fecha > hoyD || t.borradoApp || D.txElim.has(t.id) || tjEsTras(t) || tjEsAjuste(t)) return; const v = (+t.monto || 0) * (t.neg ? -1 : 1); if (t.code === 0) ing += v; else if (t.code === 1) gas += v; });
+    return {ing: crR2(ing), gas: crR2(gas)}; };
+  const ts = tasaUSD() || 0;
+  const tarjetas = tjs().filter(t => t.estado !== 'cerrada').map(t => { const ps = tjPerC(t); const u = tjUso(t); const pend = ps.find(p => !p.abierto && !p.pagado && (p.sL > 0.005 || p.sU > 0.005)); const act = ps.find(p => p.abierto);
+    const p = pend || act; const est = pend ? (pend.venc ? 'Vencido' : 'Por pagar') : act && (act.sL > 0.005 || act.sU > 0.005) ? 'En curso' : 'Al día';
+    return {id: t.id, nom: tjNomC(t).replace(' ··', ' ••'), banco: t.banco || '', u4: t.ultimos4 || '', aPagar: p ? crR2(p.sL) : 0, aPagarU: p ? crR2(p.sU) : 0, corte: p ? p.corte : null, vence: p ? p.vHasta : null, est,
+      disp: u.disp != null && ts ? crR2(u.disp * ts) : null, dispU: u.disp, lim: u.lim || null}; });
+  const conPago = tarjetas.filter(t => t.vence && (t.aPagar > 0.005 || t.aPagarU > 0.005)).sort((a, b) => a.vence.localeCompare(b.vence));
+  const cuentas = ctaNombres().map(n => ctaInfo(n)).filter(i => !i.tj && !i.elim && !i.oculta && i.clase !== 'credito').map(i => ({nom: i.nom, banco: i.banco, tipo: i.tipo ? i.tipo.nombre : '', mon: i.mon, saldo: ctaDatos(i.n).saldo}))
+    .filter(c => Math.abs(c.saldo) > 0.005).sort((a, b) => Math.abs(b.saldo) - Math.abs(a.saldo)).slice(0, 6);
+  const m0 = tot(mes), m1 = tot(mesA);
+  return {v: 1, mes, ingresos: m0.ing, gastos: m0.gas, ingresosAnt: m1.ing, gastosAnt: m1.gas, tasa: ts || null, tarjetas, proximo: conPago[0] || null, cuentas}; }
+// widgetGuardar: guarda el resumen en Supabase (tabla widget_resumen, solo lo ve su dueño) unos segundos después de cada cambio, si cambió.
+let _wgT = null, _wgUlt = '';
+function widgetProgramar() { if (S._sinWidget || !S.me || !sb || !esAdmin()) return; clearTimeout(_wgT); _wgT = setTimeout(widgetGuardar, 4000); }
+async function widgetGuardar() { if (S._sinWidget || !S.me || navigator.onLine === false) return; let datos; try { datos = widgetResumen(); } catch (e) { return; }
+  const k = JSON.stringify(datos); if (k === _wgUlt) return;
+  try { const {error} = await sb.from('widget_resumen').upsert({usuario: S.me.id, datos, actualizado: new Date().toISOString()});
+    if (error) { if (/widget_resumen|relation|schema cache|does not exist/i.test(error.message || '')) S._sinWidget = true; return; } _wgUlt = k; } catch (e) {} }
 function derive() {
-  S._ver = (S._ver || 0) + 1;   // versión de los datos: las páginas abiertas se repintan si quedaron con una anterior
+  S._ver = (S._ver || 0) + 1; setTimeout(widgetProgramar, 0);   // versión de los datos: las páginas abiertas se repintan si quedaron con una anterior
   const txs = []; const corte = corteApp(); const post = []; const elim = [];
   for (const [, doc] of S.tx) for (const r of (doc.rows || [])) {
     const t = reclasificar(rowToTx(appAplicarEd(r))); const dc = decisionDe(t.id); if (appEds()[t.id]) t.edWeb = appEds()[t.id];
@@ -1996,6 +2024,10 @@ async function enviarAuth(form) {
 // route: Lee el #hash de la dirección y decide qué vista mostrar (con permisos de admin).
 function route() {
   const h = (location.hash || '').slice(1);
+  // Accesos de los widgets del iPhone (Scriptable): abren la app directo en el formulario o la búsqueda.
+  if (/^(registrar-gasto|registrar-ingreso|registrar-traslado|buscar|pagar-tarjeta(-[\w-]+)?)$/.test(h) && S.me && esAdmin()) { S._accion = h;
+    if (h === 'buscar') { S.view = 'cuentas'; S.ctaTab = 'gen'; S.genBus = true; } else S.view = S.view && S.view !== 'buscar' ? S.view : 'inicio';
+    try { history.replaceState(null, '', h === 'buscar' ? '#cuentas' : '#' + (S.view || 'inicio')); } catch (e) {} return; }
   const ok = id => { const c = ctrlById(id); return !!c; };
   if ((h.startsWith('c-') || h.startsWith('p-')) && ok(h.slice(2))) S.view = h;
   else if (['inicio', 'proyectos', 'vehiculos'].includes(h)) S.view = h;
@@ -2154,6 +2186,7 @@ function render() {
   window.scrollTo(0, keep);
   // Créditos: si el detalle de un crédito está abierto (o se acaba de cerrar un formulario suyo), se vuelve a pintar con los datos nuevos.
   if (enCred() && S.credFicha && (!$('#modalRoot').innerHTML || document.querySelector('.cr-fmodal'))) pintarCredFicha(); else if (!enCred()) S.credFicha = null;
+  if (S._accion) setTimeout(accionWidget, 30);
   if (!$('#modalRoot').innerHTML) { if (ctaAbierta() && S.ctaFicha && S._verCta !== S._ver) pintarCtaFicha(); if (tjAbierta() && S.tjFicha && S._verTj !== S._ver) pintarTjFicha(true); }
   dibujarGraficos(); dibujarVeh(); ctaMasonry();
   if (S._focusF) { const el = document.querySelector(`[data-ftab=q][data-k="${S._focusF}"]`); if (el) { el.focus({preventScroll: true}); el.setSelectionRange(el.value.length, el.value.length); } S._focusF = null; }
