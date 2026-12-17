@@ -1639,19 +1639,24 @@ function accionWidget() { const a = S._accion; S._accion = null; if (!a || !S.me
   else F.tipo = 'gasto';
   pintarRegForm(); }
 // widgetResumen: lo que muestran los widgets del iPhone, calculado con las mismas reglas de la app (tarjetas, cortes, saldos).
-function widgetResumen() { const hoyD = hoy(), mes = hoyD.slice(0, 7), mesA = mesMas(mes, -1); const tot = m => { let ing = 0, gas = 0;
-    D.txs.forEach(t => { if (t.mes !== m || t.fecha > hoyD || t.borradoApp || D.txElim.has(t.id) || tjEsTras(t) || tjEsAjuste(t)) return; const v = (+t.monto || 0) * (t.neg ? -1 : 1); if (t.code === 0) ing += v; else if (t.code === 1) gas += v; });
-    return {ing: crR2(ing), gas: crR2(gas)}; };
+function widgetResumen() { const hoyD = hoy(), mes = hoyD.slice(0, 7), mesA = mesMas(mes, -1); const tot = m => { let ing = 0, gas = 0; const dia = Array(31).fill(0), cat = new Map();
+    D.txs.forEach(t => { if (t.mes !== m || t.fecha > hoyD || t.borradoApp || D.txElim.has(t.id) || tjEsTras(t) || tjEsAjuste(t)) return; const v = (+t.monto || 0) * (t.neg ? -1 : 1);
+      if (t.code === 0) ing += v; else if (t.code === 1) { gas += v; const d = +String(t.fecha).slice(8, 10) - 1; if (d >= 0 && d < 31) dia[d] += v; const c = String((t.sub && subG(t.cat, t.sub)) || catG(t.cat) || 'Otros').replace(/^\d+(\.\d+)*\.\s*/, ''); cat.set(c, (cat.get(c) || 0) + v); } });
+    let acc = 0; const acum = dia.map(v => (acc = crR2(acc + v)));
+    const cats = [...cat].map(([nom, v]) => ({nom, v: crR2(v)})).filter(c => c.v > 0.005).sort((a, b) => b.v - a.v);
+    const top = cats.slice(0, 5); const resto = cats.slice(5).reduce((a, c) => a + c.v, 0); if (resto > 0.005) top.push({nom: 'Otros', v: crR2(resto)});
+    return {ing: crR2(ing), gas: crR2(gas), acum, cats: top}; };
   const ts = tasaUSD() || 0;
   const tarjetas = tjs().filter(t => t.estado !== 'cerrada').map(t => { const ps = tjPerC(t); const u = tjUso(t); const pend = ps.find(p => !p.abierto && !p.pagado && (p.sL > 0.005 || p.sU > 0.005)); const act = ps.find(p => p.abierto);
     const p = pend || act; const est = pend ? (pend.venc ? 'Vencido' : 'Por pagar') : act && (act.sL > 0.005 || act.sU > 0.005) ? 'En curso' : 'Al día';
     return {id: t.id, nom: tjNomC(t).replace(' ··', ' ••'), banco: t.banco || '', u4: t.ultimos4 || '', aPagar: p ? crR2(p.sL) : 0, aPagarU: p ? crR2(p.sU) : 0, corte: p ? p.corte : null, vence: p ? p.vHasta : null, est,
-      disp: u.disp != null && ts ? crR2(u.disp * ts) : null, dispU: u.disp, lim: u.lim || null}; });
+      disp: u.disp != null && ts ? crR2(u.disp * ts) : null, dispU: u.disp, lim: u.lim || null, uso: u.lim && u.usado != null ? Math.max(0, Math.min(1, (u.usado + (u.intra || 0)) / u.lim)) : null}; });
   const conPago = tarjetas.filter(t => t.vence && (t.aPagar > 0.005 || t.aPagarU > 0.005)).sort((a, b) => a.vence.localeCompare(b.vence));
   const cuentas = ctaNombres().map(n => ctaInfo(n)).filter(i => !i.tj && !i.elim && !i.oculta && i.clase !== 'credito').map(i => ({nom: i.nom, banco: i.banco, tipo: i.tipo ? i.tipo.nombre : '', mon: i.mon, saldo: ctaDatos(i.n).saldo}))
     .filter(c => Math.abs(c.saldo) > 0.005).sort((a, b) => Math.abs(b.saldo) - Math.abs(a.saldo)).slice(0, 6);
   const m0 = tot(mes), m1 = tot(mesA);
-  return {v: 1, mes, ingresos: m0.ing, gastos: m0.gas, ingresosAnt: m1.ing, gastosAnt: m1.gas, tasa: ts || null, tarjetas, proximo: conPago[0] || null, cuentas}; }
+  return {v: 2, mes, hoy: hoyD, ingresos: m0.ing, gastos: m0.gas, ingresosAnt: m1.ing, gastosAnt: m1.gas, acum: m0.acum, acumAnt: m1.acum, categorias: m0.cats,
+    tasa: ts || null, tarjetas, proximo: conPago[0] || null, cuentas}; }
 // widgetGuardar: guarda el resumen en Supabase (tabla widget_resumen, solo lo ve su dueño) unos segundos después de cada cambio, si cambió.
 let _wgT = null, _wgUlt = '';
 function widgetProgramar() { if (S._sinWidget || !S.me || !sb || !esAdmin()) return; clearTimeout(_wgT); _wgT = setTimeout(widgetGuardar, 4000); }
